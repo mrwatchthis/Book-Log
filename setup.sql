@@ -35,8 +35,3 @@ create policy "Owners upload covers" on storage.objects for insert to authentica
   with check (bucket_id = 'covers' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy "Owners delete covers" on storage.objects for delete to authenticated
   using (bucket_id = 'covers' and (storage.foldername(name))[1] = auth.uid()::text);
-
--- Make one account the owner, who can add people from the app (also needs the "people" edge function
--- in supabase/functions/people). Put the owner's email in, run it once, then reload the app.
--- update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}') || '{"role":"owner"}'
---   where email = 'owner@example.com';

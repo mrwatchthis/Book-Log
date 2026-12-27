@@ -185,15 +185,6 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
 .err{color:var(--danger);min-height:22px;margin:10px 0 0;font-size:15px}
 .foot{text-align:center;margin-top:30px}
 .foot[hidden]{display:none}
-/* people */
-.clr[hidden]{display:none}
-.pnote{color:var(--mute);margin:4px 0 18px}
-.pmsg{min-height:24px;margin:10px 0 0;font-size:15px;overflow-wrap:anywhere}
-.pmsg.bad{color:var(--danger)}
-.ph3{font-size:14px;font-weight:400;color:var(--mute);margin:18px 0 4px}
-.plist{list-style:none;margin:0;padding:0}
-.plist li{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-.plist span{color:var(--mute);font-size:14px;flex:none}
 /* icons */
 .ic path,.ic rect{fill:none;stroke:var(--mute);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
 .ic .bk{fill:var(--bg)}
@@ -308,7 +299,6 @@ try { const t = JSON.parse(localStorage.getItem('booklog.prefs'))?.theme; if (t)
     <label class="f">Color</label>
     <div class="swatches" id="swatches" role="group" aria-label="Color"></div>
     <button class="link" id="setOrig" type="button">Use the original colors</button>
-    <button class="clr" id="peopleBtn" type="button" aria-haspopup="dialog" hidden>Add people</button>
   </div>
 </div>
 <div class="gate" id="gate" hidden>
@@ -322,26 +312,6 @@ try { const t = JSON.parse(localStorage.getItem('booklog.prefs'))?.theme; if (t)
     <button class="go" id="signBtn" type="submit">Sign in</button>
     <p class="err" id="signErr" role="alert"></p>
   </form>
-</div>
-<div class="sheet" id="people" hidden>
-  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="peopleTitle">
-    <div class="bar">
-      <button class="icbtn" id="peopleClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
-      <h2 id="peopleTitle">People</h2>
-      <span class="icbtn" aria-hidden="true"></span>
-    </div>
-    <form id="personForm" novalidate>
-      <p class="pnote">Each person gets their own private log. Give them the email and passcode you enter here.</p>
-      <label class="f" for="pEmail">Email</label>
-      <input class="in" id="pEmail" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next">
-      <label class="f" for="pCode">Passcode (at least 6 characters)</label>
-      <input class="in" id="pCode" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
-      <button class="go" id="personAdd" type="submit">Add person</button>
-      <p class="pmsg" id="personMsg" role="status"></p>
-    </form>
-    <h3 class="ph3">Who has a log</h3>
-    <ul class="plist" id="plist"></ul>
-  </div>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
 
@@ -805,7 +775,6 @@ async function boot(){
   uid = data.session.user.id; db = dbApi; assets = assetsApi; listeners = [];
   $('gate').hidden = true; $('foot').hidden = false; loadPrefs(data.session.user);
   if (draft) drawPick();
-  checkOwner();
   clearTimeout(slow);
   slow = setTimeout(() => { if (!loaded) setStatus('Your books are taking a while to load. Check your connection, then reload the page.'); }, 10000);
   db.collection('books').onSnapshot(snap => {
@@ -827,56 +796,9 @@ $('signForm').addEventListener('submit', async e => {
 });
 $('signout').addEventListener('click', async () => {
   try { await sb.auth.signOut(); } catch {}
-  books = []; loaded = false; db = null; assets = null; listeners = []; $('peopleBtn').hidden = true; render(); setStatus(''); showGate();
+  books = []; loaded = false; db = null; assets = null; listeners = []; render(); setStatus(''); showGate();
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && db){ later(); syncPrefs(); } });
-
-// ---- people (owner only; the "people" edge function checks this again on the server) ----
-async function checkOwner(){
-  $('peopleBtn').hidden = true;
-  const me = uid, {data} = await sb.auth.getUser().catch(() => ({}));
-  if (uid === me && db) $('peopleBtn').hidden = data?.user?.app_metadata?.role !== 'owner';
-}
-async function callPeople(opts){
-  const {data, error} = await sb.functions.invoke('people', opts);
-  if (!error) return data;
-  const body = await error.context?.json?.().catch(() => null);
-  throw new Error(body?.error || "That didn't go through. Check your connection and try again.");
-}
-async function loadPeople(){
-  try {
-    const {people} = await callPeople({method: 'GET'});
-    $('plist').innerHTML = people.map(p => `<li>${esc(p.email)}${p.owner ? '<span>Owner</span>' : ''}</li>`).join('');
-  } catch (e) { $('plist').innerHTML = `<li>${esc(e.message)}</li>`; }
-}
-function personMsg(text, bad){ $('personMsg').textContent = text; $('personMsg').classList.toggle('bad', !!bad); }
-function openPeople(){
-  closeSettings();
-  $('personForm').reset(); personMsg(''); $('plist').innerHTML = '<li>Loading…</li>';
-  $('people').hidden = false; document.body.style.overflow = 'hidden'; $('peopleClose').focus(); stopSpin(); loadPeople();
-}
-function closePeople(){
-  $('people').hidden = true; document.body.style.overflow = ''; $('personForm').reset(); personMsg('');
-  $('gear').focus(); if (!$('sphere').hidden) startSpin();
-}
-$('peopleBtn').addEventListener('click', openPeople);
-$('peopleClose').addEventListener('click', closePeople);
-$('people').addEventListener('click', e => { if (e.target === $('people')) closePeople(); });
-addEventListener('keydown', e => { if (e.key === 'Escape' && !$('people').hidden) closePeople(); });
-$('personForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const email = $('pEmail').value.trim(), passcode = $('pCode').value.trim(), btn = $('personAdd');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ personMsg('Enter a full email address.', true); return; }
-  if (passcode.length < 6){ personMsg('Use at least 6 characters for the passcode.', true); return; }
-  btn.disabled = true; btn.textContent = 'Adding…'; personMsg('');
-  try {
-    await callPeople({body: {email, passcode}});
-    $('personForm').reset();
-    personMsg(`Added. They can sign in with ${email} and the passcode ${passcode}`);
-    loadPeople();
-  } catch (err) { personMsg(err.message, true); }
-  btn.disabled = false; btn.textContent = 'Add person';
-});
 boot();
 }
 </script>
