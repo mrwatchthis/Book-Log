@@ -12,8 +12,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#12202b;--card:#1b2d3b;--line:#2c4252;--ink:#f4f2ec;--mute:#9db1bf;--acc:#ffc145;--tomb:#ff4d4d;--down:#ff9a3c;--up:#ffd84d;--two:#4fd67a;--danger:#ff4d4d;
+:root{color-scheme:dark;--bg:#12202b;--card:#1b2d3b;--line:#2c4252;--ink:#f4f2ec;--mute:#9db1bf;--acc:#ffc145;--on:#1b1300;--tomb:#ff4d4d;--down:#ff9a3c;--up:#ffd84d;--two:#4fd67a;--danger:#ff4d4d;
 --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+/* color themes: the page and each swatch take their colors from data-theme */
+[data-theme=black]{--sw:#000;--bg:#000;--card:#161616;--line:#333;--mute:#a8a8a8;--acc:#f4f2ec;--on:#111}
+[data-theme=blue]{--sw:#2f7df6;--bg:#0a1a38;--card:#13294f;--line:#264473;--mute:#9db5dc;--acc:#6ba6ff;--on:#04122b}
+[data-theme=red]{--sw:#e5383b;--bg:#2b0b0e;--card:#421519;--line:#66282d;--mute:#dba6a8;--acc:#ff7a78;--on:#2b0506}
+[data-theme=green]{--sw:#2fa84f;--bg:#0a2414;--card:#133820;--line:#265937;--mute:#9cc7a9;--acc:#5fd884;--on:#04200d}
+[data-theme=orange]{--sw:#f7832a;--bg:#2c1505;--card:#45230c;--line:#6b3b19;--mute:#dcb493;--acc:#ff9f50;--on:#2a1200}
+[data-theme=yellow]{--sw:#f8d02e;--bg:#262003;--card:#3b330a;--line:#5e5317;--mute:#d0c48c;--acc:#ffdc4a;--on:#231c00}
+[data-theme=pink]{--sw:#f25fa5;--bg:#2f0b1f;--card:#481632;--line:#6f294f;--mute:#dfa5c3;--acc:#ff85bf;--on:#2e0419}
+[data-theme=purple]{--sw:#8b4fe0;--bg:#1d0e36;--card:#2e1a50;--line:#4b3078;--mute:#bfa9e0;--acc:#b98cff;--on:#170530}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{background:var(--bg)}
 body{margin:0;color:var(--ink);font:16px/1.5 Figtree,system-ui,-apple-system,sans-serif;overflow-x:clip;
@@ -24,8 +33,18 @@ h1{font-size:clamp(34px,9vw,48px)}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:8px}
-.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:8px 0 14px}
-.count{color:var(--mute);font-size:15px;white-space:nowrap;padding-bottom:4px}
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:8px 0 14px}
+.top h1{overflow-wrap:anywhere}
+.count{color:var(--mute);font-size:15px;margin-top:4px;min-height:22px}
+.gear{flex:none;margin-right:-8px}
+.swatches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0 8px}
+.swatch{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0 8px;border-radius:14px;border:1px solid transparent;font-size:14px;color:var(--mute)}
+.swatch span{width:48px;height:48px;border-radius:50%;background:var(--sw);border:2px solid #fff5;display:grid;place-items:center}
+.swatch svg{width:24px;height:24px;visibility:hidden;color:#fff}
+.swatch [data-theme=yellow] svg{color:#231c00}
+.swatch[aria-pressed=true]{background:var(--card);border-color:var(--line);color:var(--ink)}
+.swatch[aria-pressed=true] span{border-color:var(--ink)}
+.swatch[aria-pressed=true] svg{visibility:visible}
 .tools{display:flex;gap:10px;margin-bottom:16px;align-items:center}
 .tools[hidden]{display:none}
 .tools .search{flex:1}
@@ -49,7 +68,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .ph{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:12px;gap:4px}
 .ph b{font-family:"Young Serif",Georgia,serif;font-weight:400;font-size:18px;line-height:1.15;overflow:hidden;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical}
 .ph i{font-style:normal;font-size:13px;opacity:.85}
-.badge{position:absolute;right:6px;bottom:6px;width:38px;height:38px;border-radius:50%;background:#12202bd9;display:grid;place-items:center}
+.badge{position:absolute;right:6px;bottom:6px;width:38px;height:38px;border-radius:50%;background:color-mix(in srgb,var(--bg) 85%,transparent);display:grid;place-items:center}
 .badge svg{width:26px;height:26px}
 .t{font-weight:700;font-size:15px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .a{color:var(--mute);font-size:14px;line-height:1.25;margin-top:-4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -61,7 +80,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .views button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .views[hidden],.sphere[hidden],#list[hidden]{display:none}
 .stage{position:relative;z-index:0;isolation:isolate;width:100%;max-width:520px;aspect-ratio:1;margin:0 auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;
-background:radial-gradient(circle at 50% 50%,#ffc1452e 0,#ffc14512 34%,transparent 62%)}
+background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--acc) 18%,transparent) 0,color-mix(in srgb,var(--acc) 7%,transparent) 34%,transparent 62%)}
 .orb{position:absolute;left:50%;top:50%;border-radius:9px;overflow:hidden;background:var(--card);box-shadow:0 4px 14px #0009;will-change:transform,opacity}
 .orb img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
 .orb .ph{padding:6px}.orb .ph b{font-size:12px;-webkit-line-clamp:5}.orb .ph i{display:none}
@@ -73,9 +92,9 @@ background:radial-gradient(circle at 50% 50%,#ffc1452e 0,#ffc14512 34%,transpare
 .empty .row svg{width:48px;height:48px}
 .note{color:var(--mute);font-size:14px;text-align:center;padding:30px 0}
 .rgrp{display:flex;align-items:center;gap:8px;flex:none}
-.plusb{width:46px;height:46px;border-radius:50%;background:var(--acc);color:#1b1300;display:grid;place-items:center;flex:none}
+.plusb{width:46px;height:46px;border-radius:50%;background:var(--acc);color:var(--on);display:grid;place-items:center;flex:none}
 .plusb svg{width:24px;height:24px}
-.addfirst{margin:18px auto 0;height:50px;padding:0 22px;border-radius:25px;background:var(--acc);color:#1b1300;font-weight:700;font-size:17px}
+.addfirst{margin:18px auto 0;height:50px;padding:0 22px;border-radius:25px;background:var(--acc);color:var(--on);font-weight:700;font-size:17px}
 /* sheet */
 .sheet{position:fixed;inset:0;z-index:100;padding-top:calc(var(--st) + 12px);background:#0009;display:flex;align-items:flex-end;justify-content:center}
 .sheet[hidden]{display:none}
@@ -98,7 +117,7 @@ padding:calc(10px) calc(18px + var(--sr)) calc(24px + var(--sb)) calc(18px + var
 .pick .plus{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;display:grid;place-items:center;color:var(--mute)}
 .pick .plus svg{width:100%;height:100%}
 .pick.has{border-style:solid}
-.pick.has .plus{left:auto;top:auto;right:8px;bottom:8px;margin:0;width:34px;height:34px;background:#12202bd9;color:var(--ink)}
+.pick.has .plus{left:auto;top:auto;right:8px;bottom:8px;margin:0;width:34px;height:34px;background:color-mix(in srgb,var(--bg) 85%,transparent);color:var(--ink)}
 .pick input{position:absolute;opacity:0;width:1px;height:1px}
 label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
 .in{width:100%;height:52px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:17px;margin-bottom:16px}
@@ -138,7 +157,7 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
 .legend b{color:var(--ink);font-size:17px}
 .fmtline{display:flex;justify-content:center;gap:16px;margin-top:10px;font-size:14px;color:var(--mute)}
 .fmtline span{display:flex;align-items:center;gap:5px}.fmtline svg{width:16px;height:16px}
-.fb{position:absolute;left:6px;top:6px;width:28px;height:28px;border-radius:50%;background:#12202bd9;display:grid;place-items:center;color:var(--ink)}
+.fb{position:absolute;left:6px;top:6px;width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--bg) 85%,transparent);display:grid;place-items:center;color:var(--ink)}
 .fb svg{width:16px;height:16px}
 .d{color:var(--mute);font-size:13px;margin-top:-4px}
 .d.cur{color:var(--acc);font-weight:700}
@@ -149,7 +168,7 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
 .seg button{height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:flex;align-items:center;justify-content:center;gap:8px;color:var(--mute);font-weight:600}
 .seg button svg{width:20px;height:20px}
-.seg button[aria-pressed=true]{border-color:var(--acc);color:var(--ink);background:#ffc1451f}
+.seg button[aria-pressed=true]{border-color:var(--acc);color:var(--ink);background:color-mix(in srgb,var(--acc) 12%,transparent)}
 .tog{display:flex;align-items:center;gap:12px;min-height:48px;margin:0 0 14px;font-size:16px}
 .tog input{width:24px;height:24px;accent-color:var(--acc);flex:none;margin:0}
 .ta{height:auto;min-height:84px;padding:12px 14px;line-height:1.4;resize:vertical}
@@ -159,13 +178,14 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
 .gate form{max-width:420px;margin:8vh auto 0}
 .gate h1{margin-bottom:10px}
 .gate p{color:var(--mute);margin:0 0 20px}
-.go{width:100%;height:54px;border-radius:27px;background:var(--acc);color:#1b1300;font-weight:700;font-size:17px;margin-top:4px}
+.go{width:100%;height:54px;border-radius:27px;background:var(--acc);color:var(--on);font-weight:700;font-size:17px;margin-top:4px}
 .go:disabled{opacity:.5}
 .link{display:block;margin:18px auto 0;height:44px;color:var(--mute);font-size:15px;text-decoration:underline}
 .err{color:var(--danger);min-height:22px;margin:10px 0 0;font-size:15px}
 .foot{text-align:center;margin-top:30px}
 .foot[hidden]{display:none}
 /* people */
+.clr[hidden]{display:none}
 .pnote{color:var(--mute);margin:4px 0 18px}
 .pmsg{min-height:24px;margin:10px 0 0;font-size:15px;overflow-wrap:anywhere}
 .pmsg.bad{color:var(--danger)}
@@ -181,12 +201,19 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
 .ic.on .x{stroke:var(--bg)}
 .ic.on .bk.s{fill:var(--c)}
 </style>
+<script>
+// use the last saved color right away, so the page doesn't flash the original one
+try { const t = JSON.parse(localStorage.getItem('booklog.prefs'))?.theme; if (t) document.documentElement.dataset.theme = t; } catch {}
+</script>
 </head>
 <body>
 <main>
   <div class="top">
-    <h1>Book Log</h1>
-    <div class="count" id="count"></div>
+    <div>
+      <h1 id="appName">Book Log</h1>
+      <div class="count" id="count"></div>
+    </div>
+    <button class="icbtn gear" id="gear" type="button" aria-label="Settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
   <button class="now" id="now" type="button" hidden></button>
   <div class="vrow" id="vrow" hidden>
@@ -220,7 +247,7 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
     </div>
   </div>
   <div id="list"><p class="note" id="status">Loading your books…</p></div>
-  <p class="foot" id="foot" hidden><button class="link" id="peopleBtn" type="button" hidden>People</button><button class="link" id="signout" type="button">Sign out</button></p>
+  <p class="foot" id="foot" hidden><button class="link" id="signout" type="button">Sign out</button></p>
 </main>
 
 
@@ -268,8 +295,23 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
     </div>
   </div>
 </div>
+<div class="sheet" id="setSheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+    <div class="bar">
+      <button class="icbtn" id="setClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      <h2 id="setTitle">Make it yours</h2>
+      <span class="icbtn" aria-hidden="true"></span>
+    </div>
+    <label class="f" for="setName">Name</label>
+    <input class="in" id="setName" maxlength="40" placeholder="Book Log" autocomplete="off" autocapitalize="words" enterkeyhint="done">
+    <label class="f">Color</label>
+    <div class="swatches" id="swatches" role="group" aria-label="Color"></div>
+    <button class="link" id="setOrig" type="button">Use the original colors</button>
+    <button class="clr" id="peopleBtn" type="button" aria-haspopup="dialog" hidden>Add people</button>
+  </div>
+</div>
 <div class="gate" id="gate" hidden>
-  <form id="signForm" hidden novalidate>
+  <form id="signForm" novalidate>
     <h1>Book Log</h1>
     <p>Sign in with your email and passcode.</p>
     <label class="f" for="email">Email</label>
@@ -643,6 +685,80 @@ window.claude?.hot?.snapshot?.(() => draft ? {draft: {...draft, file: null, prev
 const restore = d => { if (d?.draft) openSheet(null, d.draft); };
 if (window.claude?.hot?.ready) window.claude.hot.ready(restore); else restore(window.claude?.hot?.data);
 
+// ---- settings: app name and color, saved with each person's sign-in ----
+const APP = 'Book Log', PREFS = 'booklog.prefs';
+const THEMES = ['black','blue','red','green','orange','yellow','pink','purple'];
+let prefs = {name: '', theme: ''}, savedPrefs = prefs, prefSaves = 0, prefQueue = Promise.resolve();
+const cleanPrefs = p => ({name: String(p?.name || '').trim().slice(0, 40), theme: THEMES.includes(p?.theme) ? p.theme : ''});
+function applyPrefs(p){
+  prefs = p;
+  const root = document.documentElement, name = p.name || APP;
+  if (p.theme) root.dataset.theme = p.theme; else delete root.dataset.theme;
+  $('appName').textContent = name; document.title = name;
+  document.querySelector('meta[name="apple-mobile-web-app-title"]').content = name;
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--bg').trim();
+  for (const b of $('swatches').children) b.setAttribute('aria-pressed', b.dataset.t === p.theme);
+  $('setOrig').hidden = !p.theme;
+}
+function keepPrefs(p){
+  savedPrefs = p; applyPrefs(p);
+  try { localStorage.setItem(PREFS, JSON.stringify({...p, uid})); } catch {}
+}
+function clearPrefs(){
+  try { localStorage.removeItem(PREFS); } catch {}
+  $('setSheet').hidden = true; document.body.style.overflow = '';
+  savedPrefs = cleanPrefs(); applyPrefs(savedPrefs);
+}
+function loadPrefs(user){
+  let c = null; try { c = JSON.parse(localStorage.getItem(PREFS)); } catch {}
+  keepPrefs(cleanPrefs(c?.uid === uid ? c : user.user_metadata?.booklog));
+  syncPrefs();
+}
+// pick up changes made on another device, unless this one is mid-change
+async function syncPrefs(){
+  const who = uid, before = savedPrefs;
+  const {data} = await sb.auth.getUser().catch(() => ({}));
+  if (data?.user && uid === who && data.user.id === who && !prefSaves && savedPrefs === before && $('setSheet').hidden) keepPrefs(cleanPrefs(data.user.user_metadata?.booklog));
+}
+function changePrefs(change){
+  const next = cleanPrefs({...prefs, ...change}), who = uid;
+  applyPrefs(next);
+  if (!who) return;
+  prefSaves++;
+  prefQueue = prefQueue.then(async () => {
+    let ok = false;
+    try { if (uid === who) ok = !(await sb.auth.updateUser({data: {booklog: next}})).error; } catch {}
+    prefSaves--;
+    if (uid !== who) return;
+    if (ok){
+      const shown = prefs; keepPrefs(next);
+      if (prefSaves || !$('setSheet').hidden) applyPrefs(shown); // keep newer choices on screen
+    } else if (!prefSaves){
+      applyPrefs(savedPrefs); $('setName').value = savedPrefs.name;
+      toast("That didn't save. Try again in a moment.");
+    }
+  });
+}
+$('swatches').innerHTML = THEMES.map(t => `<button class="swatch" type="button" data-t="${t}" aria-pressed="false"><span data-theme="${t}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>${t[0].toUpperCase() + t.slice(1)}</button>`).join('');
+const saveName = () => { const name = $('setName').value.trim(); if (name !== savedPrefs.name || prefSaves) changePrefs({name}); };
+function closeSettings(){
+  if ($('setSheet').hidden) return;
+  $('setName').blur(); // saves a name still being typed
+  $('setSheet').hidden = true; document.body.style.overflow = ''; $('gear').focus();
+}
+$('gear').addEventListener('click', () => {
+  $('setName').value = prefs.name;
+  $('setSheet').hidden = false; document.body.style.overflow = 'hidden'; $('setClose').focus();
+});
+$('setClose').addEventListener('click', closeSettings);
+$('setSheet').addEventListener('click', e => { if (e.target === $('setSheet')) closeSettings(); });
+$('setName').addEventListener('input', e => applyPrefs({...prefs, name: e.target.value.trim()}));
+$('setName').addEventListener('blur', saveName);
+$('setName').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); e.target.blur(); } });
+$('swatches').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) changePrefs({theme: b.dataset.t}); });
+$('setOrig').addEventListener('click', () => changePrefs({theme: ''}));
+addEventListener('keydown', e => { if (e.key === 'Escape') closeSettings(); });
+
 render();
 
 // ---- data (Supabase) ----
@@ -677,7 +793,7 @@ const assetsApi = {
   },
   delete: async path => { await sb.storage.from('covers').remove([path]); }
 };
-function showGate(){ $('gate').hidden = false; $('foot').hidden = true; setStatus(''); }
+function showGate(){ $('gate').hidden = false; $('foot').hidden = true; setStatus(''); uid = null; clearPrefs(); }
 let slow = 0;
 function setStatus(m){ let st = $('status'); if (!st){ $('list').innerHTML = '<p class="note" id="status"></p>'; st = $('status'); } st.textContent = m; }
 async function boot(){
@@ -686,7 +802,7 @@ async function boot(){
   const {data} = await sb.auth.getSession();
   if (!data?.session) return showGate();
   uid = data.session.user.id; db = dbApi; assets = assetsApi; listeners = [];
-  $('gate').hidden = true; $('foot').hidden = false;
+  $('gate').hidden = true; $('foot').hidden = false; loadPrefs(data.session.user);
   if (draft) drawPick();
   checkOwner();
   clearTimeout(slow);
@@ -712,7 +828,7 @@ $('signout').addEventListener('click', async () => {
   try { await sb.auth.signOut(); } catch {}
   books = []; loaded = false; db = null; assets = null; listeners = []; $('peopleBtn').hidden = true; render(); setStatus(''); showGate();
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && db) later(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && db){ later(); syncPrefs(); } });
 
 // ---- people (owner only; the "people" edge function checks this again on the server) ----
 async function checkOwner(){
@@ -734,12 +850,13 @@ async function loadPeople(){
 }
 function personMsg(text, bad){ $('personMsg').textContent = text; $('personMsg').classList.toggle('bad', !!bad); }
 function openPeople(){
+  closeSettings();
   $('personForm').reset(); personMsg(''); $('plist').innerHTML = '<li>Loading…</li>';
-  $('people').hidden = false; document.body.style.overflow = 'hidden'; stopSpin(); loadPeople();
+  $('people').hidden = false; document.body.style.overflow = 'hidden'; $('peopleClose').focus(); stopSpin(); loadPeople();
 }
 function closePeople(){
   $('people').hidden = true; document.body.style.overflow = ''; $('personForm').reset(); personMsg('');
-  if (!$('sphere').hidden) startSpin();
+  $('gear').focus(); if (!$('sphere').hidden) startSpin();
 }
 $('peopleBtn').addEventListener('click', openPeople);
 $('peopleClose').addEventListener('click', closePeople);
