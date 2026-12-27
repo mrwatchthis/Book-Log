@@ -125,6 +125,9 @@ padding:calc(10px) calc(18px + var(--sr)) calc(24px + var(--sb)) calc(18px + var
 .pick input{position:absolute;opacity:0;width:1px;height:1px}
 label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
 .in{width:100%;height:52px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:17px;margin-bottom:16px}
+/* iPhones size a native-looking date box wider than its column, so drop the native look */
+.in[type=date]{-webkit-appearance:none;appearance:none;max-width:100%}
+.in[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 .rates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 22px}
 .rate{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0 8px;border-radius:14px;border:1px solid transparent;font-size:13px;color:var(--mute)}
 .rate svg{width:52px;height:52px;transition:transform .15s}
