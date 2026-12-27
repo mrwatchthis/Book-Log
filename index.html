@@ -186,6 +186,7 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
 .foot{text-align:center;margin-top:30px}
 .foot[hidden]{display:none}
 /* Goodreads import */
+.setnote{color:var(--mute);font-size:14px;margin:14px 0 0}.setnote a{color:var(--acc)}
 .setrow{width:100%;height:52px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:16px;margin-top:4px}
 .imp p,.imp ol{margin:0 0 14px;color:var(--mute);font-size:15px}
 .imp ol{padding-left:22px}.imp li{margin-bottom:8px}
@@ -316,6 +317,7 @@ try { const t = JSON.parse(localStorage.getItem('booklog.prefs'))?.theme; if (t)
     <button class="link" id="setOrig" type="button">Use the original colors</button>
     <label class="f">Books</label>
     <button class="setrow" id="setImport" type="button">Import from Goodreads</button>
+    <p class="setnote">Missing covers are looked up on <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>, which gets the book's title and author. Tap a cover in a book to use your own.</p>
   </div>
 </div>
 <div class="sheet" id="impSheet" hidden>
@@ -588,7 +590,7 @@ async function save(){
   if (!db){ toast("I can't reach your saved books right now."); return; }
   const btn = $('save'); btn.disabled = true; btn.textContent = 'Saving…'; smenuOpen(false); toast('Saving…');
   try {
-    let coverId = draft.coverId, oldCover = '';
+    let coverId = draft.coverId || books.find(b => b.id === draft.id)?.coverId, oldCover = ''; // a cover may have been found while this was open
     if (draft.file && assets){
       const blob = await shrink(draft.file);
       const up = await assets.upload(blob);
@@ -941,6 +943,75 @@ $('impPlan').addEventListener('change', labelGo);
 $('impPlan').addEventListener('click', e => { if (e.target.id === 'impGo') runImport(); else if (e.target.id === 'impBack') resetImport(); });
 addEventListener('keydown', e => { if (e.key === 'Escape') closeImport(); });
 
+// ---- cover lookup (Open Library) ----
+// Fills in covers for books that have none, one a second as Open Library asks, while the app is on screen.
+// A found cover is saved as a link in cover_id; covers people add themselves are storage paths.
+const NOCOVER = 'booklog.nocover', RETRY = 30 * 864e5, COVER_MAX = 200; // look again after 30 days; most lookups per visit
+const isLink = id => /^https:/.test(id || '');
+const pause = ms => new Promise(r => setTimeout(r, ms));
+const coverKey = b => squash(b.title) + '|' + squash(b.author);
+let finding = false, looked = 0;
+const setAside = new Set(); // books whose lookup failed, left until the next visit
+async function searchCover(title, book, ok){
+  const words = s => s.replace(/[^\p{L}\p{N}\p{M}'’]+/gu, ' ').trim();
+  const q = new URLSearchParams({title: words(title), author: words(book.author.split(/ and |,|&/)[0]), fields: 'title,author_name,cover_i', limit: 10});
+  const r = await fetch('https://openlibrary.org/search.json?' + q);
+  if (!r.ok) throw new Error('search ' + r.status);
+  let broken = false;
+  for (const d of (await r.json()).docs || []){
+    if (!(d.cover_i > 0) || !d.author_name?.length || !sameAuthor(book.author, d.author_name.join(' ')) || !ok(keysOf(d.title || ''))) continue;
+    const url = `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg`, img = new Image();
+    img.src = url;
+    try { await img.decode(); } catch { broken = true; continue; }
+    if (img.naturalWidth > 20) return url; // a missing cover comes back as a tiny blank picture
+  }
+  if (broken) throw new Error('cover'); // it may load next time, so don't count this as having none
+  return '';
+}
+async function findCover(b){
+  const k = keysOf(b.title), title = cleanTitle(b.title);
+  const url = await searchCover(title, b, d => d.full === k.full || d.base === k.full);
+  // drop the subtitle, unless other books here share the short title (a series like "Name: Part")
+  if (url || k.base === k.full || books.some(o => o.id !== b.id && keysOf(o.title).base === k.base)) return url;
+  await pause(1100);
+  return searchCover(title.split(':')[0], b, d => d.full === k.base);
+}
+async function findCovers(){
+  if (finding) return;
+  finding = true;
+  const who = uid;
+  let misses = {}, fails = 0;
+  try { misses = JSON.parse(localStorage.getItem(NOCOVER)) || {}; } catch {}
+  try {
+    while (uid && uid === who && !document.hidden && looked < COVER_MAX && fails < 4){
+      const b = books.find(b => !b.coverId && b.author && !b.sample && !setAside.has(b.id) && !(Date.now() - misses[coverKey(b)] < RETRY));
+      if (!b) break;
+      looked++;
+      try {
+        const url = await findCover(b);
+        if (uid !== who) break;
+        if (url){
+          // only where there is still no cover, so one added meanwhile is kept
+          const {error} = await sb.from('books').update({cover_id: url}).eq('id', b.id).eq('cover_id', '');
+          if (error) throw error;
+          const cur = books.find(x => x.id === b.id);
+          if (cur && !cur.coverId){
+            cur.coverId = url;
+            document.querySelectorAll(`[data-id="${CSS.escape(b.id)}"] .ph`).forEach(el => { el.outerHTML = cover(cur); });
+          }
+        } else {
+          misses[coverKey(b)] = Date.now();
+          try { localStorage.setItem(NOCOVER, JSON.stringify(misses)); } catch {}
+        }
+        fails = 0;
+      } catch { fails++; setAside.add(b.id); }
+      await pause(1100 * 3 ** fails);
+    }
+  } finally { finding = false; }
+  if (fails >= 4) looked = COVER_MAX; // Open Library is unreachable; leave it until the next visit
+  else if (uid && uid !== who) findCovers();
+}
+
 render();
 
 // ---- data (Supabase) ----
@@ -978,9 +1049,9 @@ const assetsApi = {
     if (error) throw error;
     return {id: path};
   },
-  delete: async path => { await sb.storage.from('covers').remove([path]); }
+  delete: async path => { if (!isLink(path)) await sb.storage.from('covers').remove([path]); }
 };
-function showGate(){ $('gate').hidden = false; $('foot').hidden = true; setStatus(''); uid = null; clearPrefs(); closeImport(); }
+function showGate(){ $('gate').hidden = false; $('foot').hidden = true; setStatus(''); uid = null; clearPrefs(); closeImport(); try { localStorage.removeItem(NOCOVER); } catch {} }
 let slow = 0;
 function setStatus(m){ let st = $('status'); if (!st){ $('list').innerHTML = '<p class="note" id="status"></p>'; st = $('status'); } st.textContent = m; }
 async function boot(){
@@ -998,10 +1069,10 @@ async function boot(){
     books = snap.docs.map(d => ({id: d.id, ...d.data()}))
       .filter(b => b.title)
       .sort((a, b) => (b.current ? 1 : 0) - (a.current ? 1 : 0) || String(b.finished || '').localeCompare(String(a.finished || '')) || (b.added || 0) - (a.added || 0));
-    loaded = true; render();
+    loaded = true; render(); findCovers();
   }, () => { clearTimeout(slow); setStatus("Your books didn't load. Check that you ran the setup in Supabase, then reload the page."); });
 }
-coverUrl = id => sb && id ? sb.storage.from('covers').getPublicUrl(id).data.publicUrl : '';
+coverUrl = id => isLink(id) ? id : sb && id ? sb.storage.from('covers').getPublicUrl(id).data.publicUrl : '';
 $('signForm').addEventListener('submit', async e => {
   e.preventDefault();
   const btn = $('signBtn'); btn.disabled = true; $('signErr').textContent = '';
