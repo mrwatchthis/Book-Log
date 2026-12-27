@@ -102,6 +102,13 @@ background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--acc) 18%,tr
 padding:calc(10px) calc(18px + var(--sr)) calc(24px + var(--sb)) calc(18px + var(--sl));animation:up .22s ease-out}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.panel{animation:none}}
+#sheet .panel{overflow-x:hidden;touch-action:pan-y pinch-zoom}
+.unsaved{position:sticky;bottom:0;z-index:2;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 6px 24px #0006}
+.unsaved[hidden]{display:none}
+.unsaved p{margin:0 0 10px;font-size:15px}
+.unsaved div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.unsaved button{height:46px;border-radius:23px;border:1px solid var(--line);font-size:15px;font-weight:700}
+.unsaved .yes{background:var(--acc);color:var(--on);border-color:transparent}
 .bar{display:flex;align-items:center;justify-content:space-between;height:56px;position:sticky;top:-10px;background:var(--bg);z-index:1;margin:0 -4px}
 .bar h2{font-size:22px}
 .icbtn{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;color:var(--ink)}
@@ -328,6 +335,10 @@ try { const t = JSON.parse(localStorage.getItem('booklog.prefs'))?.theme; if (t)
     <label class="f" for="notes">Notes</label>
     <textarea class="in ta" id="notes" rows="3" placeholder="A line or two on why you rated it this way"></textarea>
     </div>
+    <div class="unsaved" id="unsaved" role="alert" hidden>
+      <p>Your changes to this book aren't saved yet.</p>
+      <div><button type="button" id="unsavedDrop">Don't save</button><button type="button" class="yes" id="unsavedKeep">Update and go on</button></div>
+    </div>
   </div>
 </div>
 <div class="sheet" id="setSheet" hidden>
@@ -458,6 +469,11 @@ function cover(b){
   return `<div class="ph" style="background:linear-gradient(160deg,hsl(${h} 45% 38%),hsl(${(h+40)%360} 50% 20%))"><b>${esc(b.title)}</b><i>${esc(b.author)}</i></div>`;
 }
 
+// the books the grid shows, in its order
+function shownBooks(){
+  const q = query.trim().toLowerCase();
+  return books.filter(b => (!filter || b.rating === filter) && (!q || (b.title+' '+b.author+' '+(b.narrator||'')).toLowerCase().includes(q)));
+}
 function render(){
   const list = $('list');
   $('count').textContent = loaded ? (books.length === 1 ? '1 book' : books.length + ' books') : '';
@@ -481,8 +497,7 @@ function render(){
     list.innerHTML = `<div class="empty"><h2>No books yet</h2><p>Add the first one you've finished. Pick a rating by tapping an icon to fill it in.</p><div class="row">${RATINGS.map(r=>icon(r,false)).join('')}</div><button class="addfirst" type="button" id="addFirst">Add a book</button><button class="link" type="button" id="impFirst">Import from Goodreads</button></div>`;
     return;
   }
-  const q = query.trim().toLowerCase();
-  const shown = books.filter(b => (!filter || b.rating === filter) && (!q || (b.title+' '+b.author+' '+(b.narrator||'')).toLowerCase().includes(q)));
+  const shown = shownBooks();
   if (!shown.length){ list.innerHTML = '<p class="note">No books match.</p>'; return; }
   list.innerHTML = '<div class="grid">' + shown.map(b => {
     const r = byV(b.rating);
@@ -608,13 +623,13 @@ function openSheet(b, restore){
   drawFmt(); showTab(draft.tab || 'book');
   $('del').hidden = !draft.id; $('del').classList.remove('sure'); $('del').textContent = 'Delete this book';
   $('save').disabled = false; $('save').textContent = saveLabel(); smenuOpen(false);
-  drawRates(); drawPick();
+  drawRates(); drawPick(); startSwiping(b);
   $('sheet').hidden = false; document.body.style.overflow = 'hidden'; stopSpin();
   if (!draft.id && !restore) setTimeout(() => $('title').focus(), 250);
 }
 function closeSheet(){
   if (draft?.preview) URL.revokeObjectURL(draft.preview);
-  smenuOpen(false); draft = null; $('sheet').hidden = true; document.body.style.overflow = ''; $('file').value = '';
+  smenuOpen(false); draft = null; swipe.ids = null; $('sheet').hidden = true; document.body.style.overflow = ''; $('file').value = '';
   if (!$('sphere').hidden) startSpin();
 }
 
@@ -629,7 +644,7 @@ async function shrink(file){
   } finally { URL.revokeObjectURL(url); }
 }
 
-async function save(){
+async function save(next){ // next: a swipe to finish once this book is saved
   if (!draft) return;
   draft.title = $('title').value.trim(); draft.author = $('author').value.trim();
   draft.narrator = $('narrator').value.trim(); draft.notes = $('notes').value.trim(); draft.current = $('current').checked; draft.finished = $('finished').value || (yearOnly(draft.finished) ? draft.finished : '');
@@ -653,7 +668,12 @@ async function save(){
     if (data.current) for (const o of books.filter(x => x.current && x.id !== id)){ try { await db.doc('books/' + o.id).update({current: false, finished: o.finished || today()}); } catch {} }
     if (oldCover && assets) assets.delete(oldCover).catch(()=>{});
     const isNew = !draft.id;
-    closeSheet();
+    if (next){
+      // the list reloads in the background; swiping straight back has to show what was just saved
+      if (data.current) for (const o of books) if (o.current && o.id !== id) Object.assign(o, {current: false, finished: o.finished || today()});
+      if (prev) Object.assign(prev, data);
+      slideTo(next);
+    } else closeSheet();
     toast(isNew ? 'Book added.' : 'Book updated.');
   } catch (e) {
     btn.disabled = false; btn.textContent = saveLabel();
@@ -680,7 +700,7 @@ const smenuOpen = open => { $('smenu').hidden = !open; $('more').setAttribute('a
 $('more').addEventListener('click', e => { e.stopPropagation(); smenuOpen($('smenu').hidden); });
 $('addAnother').onclick = () => openSheet(null);
 $('cancel').onclick = closeSheet;
-$('save').onclick = save;
+$('save').onclick = () => save();
 $('del').onclick = del;
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) closeSheet(); });
 $('rates').addEventListener('click', e => {
@@ -737,6 +757,88 @@ document.addEventListener('click', e => {
 });
 $('q').addEventListener('input', e => { query = e.target.value; render(); });
 addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('smenu').hidden) smenuOpen(false); else if (!$('fmenu').hidden) menuOpen(false); else if (!$('sheet').hidden) closeSheet(); });
+
+// ---- swipe between books ----
+// ids: the order being swiped through, fixed while the window is open so saving or reloading doesn't reshuffle it
+const swipe = {ids: null, from: null, drag: null, busy: false, ended: 0, next: null};
+const pages = [$('pBook'), $('pDet')], panel = $('sheet').querySelector('.panel');
+const edits = d => JSON.stringify([d.title.trim(), d.author.trim(), d.rating, d.format, d.narrator.trim(), d.current, d.finished, d.notes.trim(), !!d.file]);
+function startSwiping(b){
+  $('unsaved').hidden = true;
+  if (!b){ swipe.from = null; return; }
+  if (!swipe.ids){
+    const list = view === 'sphere' ? books : shownBooks();
+    swipe.ids = (list.some(x => x.id === b.id) ? list : books).map(x => x.id);
+  }
+  swipe.from = edits(draft);
+  for (const step of [1, -1]){ const n = neighbor(step); if (n?.coverId) new Image().src = coverUrl(n.coverId); }
+}
+function neighbor(step){ // 1 is the next book, -1 the previous one
+  const ids = swipe.ids;
+  if (!ids || !draft?.id) return null;
+  for (let i = ids.indexOf(draft.id) + step; i >= 0 && i < ids.length; i += step){
+    const b = books.find(x => x.id === ids[i]); if (b) return b; // skips books deleted meanwhile
+  }
+  return null;
+}
+function shift(x, ms){
+  for (const p of pages){
+    p.style.transition = ms && !still ? `transform ${ms}ms ease-out, opacity ${ms}ms ease-out` : 'none';
+    p.style.transform = x ? `translateX(${x}px)` : '';
+    p.style.opacity = x ? Math.max(0, 1 - Math.abs(x) / panel.clientWidth) : '';
+  }
+}
+function slideTo(step){
+  const b = neighbor(step), was = draft;
+  if (!b){ shift(0, 180); return; }
+  swipe.busy = true; $('unsaved').hidden = true;
+  document.activeElement?.blur?.();
+  shift(-step * panel.clientWidth, 130);
+  setTimeout(() => {
+    swipe.busy = false;
+    if (draft !== was){ shift(0); return; } // closed meanwhile
+    const tab = draft.tab;
+    if (draft.preview) URL.revokeObjectURL(draft.preview);
+    $('file').value = ''; $('pickImg').removeAttribute('src');
+    openSheet(books.find(x => x.id === b.id) || b); showTab(tab || 'book');
+    shift(step * panel.clientWidth * .5); panel.offsetWidth; shift(0, 180);
+  }, still ? 0 : 130);
+}
+panel.addEventListener('pointerdown', e => {
+  if (!e.isPrimary){ if (swipe.drag?.on) shift(0, 180); swipe.drag = null; return; } // a second finger is a pinch
+  swipe.drag = null;
+  if (e.pointerType === 'mouse' || !draft?.id || swipe.busy || $('save').disabled || $('del').disabled) return;
+  // leave the menu alone, and dragging the cursor in the field being typed in
+  if (e.target.closest('.smwrap, .unsaved') || (e.target === document.activeElement && e.target.matches('.in'))) return;
+  swipe.drag = {x: e.clientX, y: e.clientY, t: e.timeStamp, on: false};
+});
+panel.addEventListener('pointermove', e => {
+  const d = swipe.drag; if (!d || !e.isPrimary) return;
+  const dx = e.clientX - d.x, dy = e.clientY - d.y;
+  if (!d.on){
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 10) return;
+    if (Math.abs(dx) < Math.abs(dy) * 1.3){ swipe.drag = null; return; }
+    d.on = true;
+  }
+  shift(neighbor(dx < 0 ? 1 : -1) ? dx : dx * .25);
+});
+panel.addEventListener('pointerup', e => {
+  const d = swipe.drag; if (!d || !e.isPrimary) return;
+  swipe.drag = null; if (!d.on) return;
+  swipe.ended = e.timeStamp;
+  const dx = e.clientX - d.x, step = dx < 0 ? 1 : -1;
+  const far = Math.abs(dx) > 80 || (Math.abs(dx) > 30 && Math.abs(dx) / (e.timeStamp - d.t) > .4);
+  if (!far || !neighbor(step)){ shift(0, 180); return; }
+  if (edits(draft) !== swipe.from){ shift(0, 180); swipe.next = step; $('unsaved').hidden = false; return; }
+  slideTo(step);
+});
+panel.addEventListener('pointercancel', () => { if (swipe.drag?.on) shift(0, 180); swipe.drag = null; });
+// a swipe that starts on a rating or the cover must not also press it
+panel.addEventListener('click', e => { if (e.timeStamp - swipe.ended < 350 && !e.target.closest('.bar, .unsaved')){ e.preventDefault(); e.stopPropagation(); } }, true);
+panel.addEventListener('click', e => { if (!e.target.closest('.unsaved')) $('unsaved').hidden = true; });
+panel.addEventListener('input', () => { $('unsaved').hidden = true; });
+$('unsavedDrop').onclick = () => slideTo(swipe.next);
+$('unsavedKeep').onclick = () => { if (!$('save').disabled) save(swipe.next); };
 
 // keep an open, unsaved entry through a page update
 window.claude?.hot?.snapshot?.(() => draft ? {draft: {...draft, file: null, preview: ''}} : {});
