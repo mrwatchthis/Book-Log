@@ -174,7 +174,7 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
 .ta{height:auto;min-height:84px;padding:12px 14px;line-height:1.4;resize:vertical}
 #narrWrap[hidden],#finWrap[hidden]{display:none}
 .gate{position:fixed;inset:0;z-index:120;background:var(--bg);overflow-y:auto;padding:calc(24px + var(--st)) calc(20px + var(--sr)) calc(24px + var(--sb)) calc(20px + var(--sl))}
-.gate[hidden],.gate form[hidden]{display:none}
+.gate[hidden]{display:none}
 .gate form{max-width:420px;margin:8vh auto 0}
 .gate h1{margin-bottom:10px}
 .gate p{color:var(--mute);margin:0 0 20px}
@@ -302,26 +302,15 @@ try { const t = JSON.parse(localStorage.getItem('booklog.prefs'))?.theme; if (t)
   </div>
 </div>
 <div class="gate" id="gate" hidden>
-  <form id="setupForm" hidden novalidate>
+  <form id="signForm" novalidate>
     <h1>Book Log</h1>
-    <p>Connect your Supabase project. You'll find both values in Supabase under Project Settings, then API Keys and Data API.</p>
-    <label class="f" for="sbUrl">Project URL</label>
-    <input class="in" id="sbUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://yourproject.supabase.co">
-    <label class="f" for="sbKey">Publishable key (or anon key)</label>
-    <input class="in" id="sbKey" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <button class="go" type="submit">Connect</button>
-    <p class="err" id="setupErr" role="alert"></p>
-  </form>
-  <form id="signForm" hidden novalidate>
-    <h1>Book Log</h1>
-    <p>Sign in with the user you made in Supabase.</p>
+    <p>Sign in with your email and passcode.</p>
     <label class="f" for="email">Email</label>
     <input class="in" id="email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false">
-    <label class="f" for="pw">Password</label>
+    <label class="f" for="pw">Passcode</label>
     <input class="in" id="pw" type="password" autocomplete="current-password">
     <button class="go" id="signBtn" type="submit">Sign in</button>
     <p class="err" id="signErr" role="alert"></p>
-    <button class="link" id="reset" type="button">Use a different Supabase project</button>
   </form>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
@@ -744,8 +733,10 @@ addEventListener('keydown', e => { if (e.key === 'Escape') closeSettings(); });
 render();
 
 // ---- data (Supabase) ----
-const CFG = 'booklog.supabase';
-const getCfg = () => { try { return JSON.parse(localStorage.getItem(CFG) || 'null'); } catch { return null; } };
+// Both values are public by design: row level security is what keeps each log private.
+// Never put a secret or service_role key in this file.
+const SB_URL = 'https://oljtabixzhvguxtgqkxp.supabase.co';
+const SB_KEY = 'sb_publishable_GEPcDt4_DEs7aJIzFR-vOQ_wL5dR-ij';
 let sb = null, uid = null, listeners = [];
 const toRow = d => { const {coverId, ...rest} = d; return 'coverId' in d ? {...rest, cover_id: coverId || ''} : rest; };
 const fromRow = r => { const {cover_id, user_id, id, ...rest} = r; return {...rest, coverId: cover_id || ''}; };
@@ -773,20 +764,14 @@ const assetsApi = {
   },
   delete: async path => { await sb.storage.from('covers').remove([path]); }
 };
-function showGate(which){
-  $('gate').hidden = false; $('setupForm').hidden = which !== 'setup'; $('signForm').hidden = which !== 'signin';
-  $('foot').hidden = true; setStatus(''); uid = null; clearPrefs();
-  const c = getCfg(); if (which === 'setup' && c){ $('sbUrl').value = c.url; $('sbKey').value = c.key; }
-}
+function showGate(){ $('gate').hidden = false; $('foot').hidden = true; setStatus(''); uid = null; clearPrefs(); }
 let slow = 0;
 function setStatus(m){ let st = $('status'); if (!st){ $('list').innerHTML = '<p class="note" id="status"></p>'; st = $('status'); } st.textContent = m; }
 async function boot(){
-  const cfg = getCfg();
-  if (!cfg) return showGate('setup');
   if (!window.supabase?.createClient){ setStatus("The Supabase library didn't load. Check your connection, then reload the page."); return; }
-  try { sb = window.supabase.createClient(cfg.url, cfg.key); } catch { return showGate('setup'); }
+  sb ??= window.supabase.createClient(SB_URL, SB_KEY);
   const {data} = await sb.auth.getSession();
-  if (!data?.session) return showGate('signin');
+  if (!data?.session) return showGate();
   uid = data.session.user.id; db = dbApi; assets = assetsApi; listeners = [];
   $('gate').hidden = true; $('foot').hidden = false; loadPrefs(data.session.user);
   if (draft) drawPick();
@@ -801,26 +786,17 @@ async function boot(){
   }, () => { clearTimeout(slow); setStatus("Your books didn't load. Check that you ran the setup in Supabase, then reload the page."); });
 }
 coverUrl = id => sb && id ? sb.storage.from('covers').getPublicUrl(id).data.publicUrl : '';
-$('setupForm').addEventListener('submit', e => {
-  e.preventDefault();
-  const url = $('sbUrl').value.trim().replace(/\/+$/, ''), key = $('sbKey').value.trim();
-  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)){ $('setupErr').textContent = 'The project URL looks like https://yourproject.supabase.co'; return; }
-  if (key.length < 20){ $('setupErr').textContent = 'Paste the whole publishable key.'; return; }
-  try { localStorage.setItem(CFG, JSON.stringify({url, key})); } catch {}
-  $('setupErr').textContent = ''; boot();
-});
 $('signForm').addEventListener('submit', async e => {
   e.preventDefault();
   const btn = $('signBtn'); btn.disabled = true; $('signErr').textContent = '';
   const {error} = await sb.auth.signInWithPassword({email: $('email').value.trim(), password: $('pw').value});
   btn.disabled = false; $('pw').value = '';
-  if (error){ $('signErr').textContent = "That email and password didn't work. Try again."; return; }
+  if (error){ $('signErr').textContent = "That email and passcode didn't work. Try again."; return; }
   boot();
 });
-$('reset').addEventListener('click', () => showGate('setup'));
 $('signout').addEventListener('click', async () => {
   try { await sb.auth.signOut(); } catch {}
-  books = []; loaded = false; db = null; assets = null; listeners = []; render(); setStatus(''); showGate('signin');
+  books = []; loaded = false; db = null; assets = null; listeners = []; render(); setStatus(''); showGate();
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && db){ later(); syncPrefs(); } });
 boot();
