@@ -61,7 +61,8 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .menu button svg{width:26px;height:26px}
 .menu button[aria-checked=true]{background:var(--bg);font-weight:700}
 .menu .dot{width:26px;display:grid;place-items:center;color:var(--mute)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px 14px}
+/* reaches 10px into the page margins so two covers fill a phone's width */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(165px,calc(50% - 3px)),1fr));gap:18px 6px;margin:0 -10px}
 .book{text-align:left;display:flex;flex-direction:column;gap:6px}
 .cv{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--card);box-shadow:0 6px 18px #0006}
 .cv img{width:100%;height:100%;object-fit:contain;display:block}
@@ -253,7 +254,7 @@ try { const t = JSON.parse(localStorage.getItem('booklog.prefs'))?.theme; if (t)
   <div class="vrow" id="vrow" hidden>
   <div class="views" id="views" role="group" aria-label="View">
     <button type="button" data-view="sphere" aria-pressed="true">Sphere</button>
-    <button type="button" data-view="grid" aria-pressed="false">Grid</button>
+    <button type="button" data-view="grid" aria-pressed="false">Shelf</button>
   </div>
     <div class="rgrp">
     <button class="plusb" id="addBtn" type="button" aria-label="Add a book"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -505,7 +506,7 @@ function buildSphere(){
     const y = n === 1 ? 0 : 1 - 2 * (i + .5) / n, rr = Math.sqrt(1 - y * y), ph = i * g;
     return {el, x: Math.cos(ph) * rr, y, z: Math.sin(ph) * rr};
   });
-  $('hint').textContent = 'Swipe to spin it. Tap a book to open it.' + (all.length > n ? ` Showing your latest ${n}; Grid has them all.` : '');
+  $('hint').textContent = 'Swipe to spin it. Tap a book to open it.' + (all.length > n ? ` Showing your latest ${n}; Shelf has them all.` : '');
   sizeSphere(); place();
 }
 function sizeSphere(){
