@@ -155,7 +155,7 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
 .ta{height:auto;min-height:84px;padding:12px 14px;line-height:1.4;resize:vertical}
 #narrWrap[hidden],#finWrap[hidden]{display:none}
 .gate{position:fixed;inset:0;z-index:120;background:var(--bg);overflow-y:auto;padding:calc(24px + var(--st)) calc(20px + var(--sr)) calc(24px + var(--sb)) calc(20px + var(--sl))}
-.gate[hidden],.gate form[hidden]{display:none}
+.gate[hidden]{display:none}
 .gate form{max-width:420px;margin:8vh auto 0}
 .gate h1{margin-bottom:10px}
 .gate p{color:var(--mute);margin:0 0 20px}
@@ -165,6 +165,14 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
 .err{color:var(--danger);min-height:22px;margin:10px 0 0;font-size:15px}
 .foot{text-align:center;margin-top:30px}
 .foot[hidden]{display:none}
+/* people */
+.pnote{color:var(--mute);margin:4px 0 18px}
+.pmsg{min-height:24px;margin:10px 0 0;font-size:15px;overflow-wrap:anywhere}
+.pmsg.bad{color:var(--danger)}
+.ph3{font-size:14px;font-weight:400;color:var(--mute);margin:18px 0 4px}
+.plist{list-style:none;margin:0;padding:0}
+.plist li{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.plist span{color:var(--mute);font-size:14px;flex:none}
 /* icons */
 .ic path,.ic rect{fill:none;stroke:var(--mute);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
 .ic .bk{fill:var(--bg)}
@@ -212,7 +220,7 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
     </div>
   </div>
   <div id="list"><p class="note" id="status">Loading your books…</p></div>
-  <p class="foot" id="foot" hidden><button class="link" id="signout" type="button">Sign out</button></p>
+  <p class="foot" id="foot" hidden><button class="link" id="peopleBtn" type="button" hidden>People</button><button class="link" id="signout" type="button">Sign out</button></p>
 </main>
 
 
@@ -261,27 +269,36 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
   </div>
 </div>
 <div class="gate" id="gate" hidden>
-  <form id="setupForm" hidden novalidate>
-    <h1>Book Log</h1>
-    <p>Connect your Supabase project. You'll find both values in Supabase under Project Settings, then API Keys and Data API.</p>
-    <label class="f" for="sbUrl">Project URL</label>
-    <input class="in" id="sbUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://yourproject.supabase.co">
-    <label class="f" for="sbKey">Publishable key (or anon key)</label>
-    <input class="in" id="sbKey" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <button class="go" type="submit">Connect</button>
-    <p class="err" id="setupErr" role="alert"></p>
-  </form>
   <form id="signForm" hidden novalidate>
     <h1>Book Log</h1>
-    <p>Sign in with the user you made in Supabase.</p>
+    <p>Sign in with your email and passcode.</p>
     <label class="f" for="email">Email</label>
     <input class="in" id="email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false">
-    <label class="f" for="pw">Password</label>
+    <label class="f" for="pw">Passcode</label>
     <input class="in" id="pw" type="password" autocomplete="current-password">
     <button class="go" id="signBtn" type="submit">Sign in</button>
     <p class="err" id="signErr" role="alert"></p>
-    <button class="link" id="reset" type="button">Use a different Supabase project</button>
   </form>
+</div>
+<div class="sheet" id="people" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="peopleTitle">
+    <div class="bar">
+      <button class="icbtn" id="peopleClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      <h2 id="peopleTitle">People</h2>
+      <span class="icbtn" aria-hidden="true"></span>
+    </div>
+    <form id="personForm" novalidate>
+      <p class="pnote">Each person gets their own private log. Give them the email and passcode you enter here.</p>
+      <label class="f" for="pEmail">Email</label>
+      <input class="in" id="pEmail" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next">
+      <label class="f" for="pCode">Passcode (at least 6 characters)</label>
+      <input class="in" id="pCode" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+      <button class="go" id="personAdd" type="submit">Add person</button>
+      <p class="pmsg" id="personMsg" role="status"></p>
+    </form>
+    <h3 class="ph3">Who has a log</h3>
+    <ul class="plist" id="plist"></ul>
+  </div>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
 
@@ -629,8 +646,10 @@ if (window.claude?.hot?.ready) window.claude.hot.ready(restore); else restore(wi
 render();
 
 // ---- data (Supabase) ----
-const CFG = 'booklog.supabase';
-const getCfg = () => { try { return JSON.parse(localStorage.getItem(CFG) || 'null'); } catch { return null; } };
+// Both values are public by design: row level security is what keeps each log private.
+// Never put a secret or service_role key in this file.
+const SB_URL = 'https://oljtabixzhvguxtgqkxp.supabase.co';
+const SB_KEY = 'sb_publishable_GEPcDt4_DEs7aJIzFR-vOQ_wL5dR-ij';
 let sb = null, uid = null, listeners = [];
 const toRow = d => { const {coverId, ...rest} = d; return 'coverId' in d ? {...rest, cover_id: coverId || ''} : rest; };
 const fromRow = r => { const {cover_id, user_id, id, ...rest} = r; return {...rest, coverId: cover_id || ''}; };
@@ -658,23 +677,18 @@ const assetsApi = {
   },
   delete: async path => { await sb.storage.from('covers').remove([path]); }
 };
-function showGate(which){
-  $('gate').hidden = false; $('setupForm').hidden = which !== 'setup'; $('signForm').hidden = which !== 'signin';
-  $('foot').hidden = true; setStatus('');
-  const c = getCfg(); if (which === 'setup' && c){ $('sbUrl').value = c.url; $('sbKey').value = c.key; }
-}
+function showGate(){ $('gate').hidden = false; $('foot').hidden = true; setStatus(''); }
 let slow = 0;
 function setStatus(m){ let st = $('status'); if (!st){ $('list').innerHTML = '<p class="note" id="status"></p>'; st = $('status'); } st.textContent = m; }
 async function boot(){
-  const cfg = getCfg();
-  if (!cfg) return showGate('setup');
   if (!window.supabase?.createClient){ setStatus("The Supabase library didn't load. Check your connection, then reload the page."); return; }
-  try { sb = window.supabase.createClient(cfg.url, cfg.key); } catch { return showGate('setup'); }
+  sb ??= window.supabase.createClient(SB_URL, SB_KEY);
   const {data} = await sb.auth.getSession();
-  if (!data?.session) return showGate('signin');
+  if (!data?.session) return showGate();
   uid = data.session.user.id; db = dbApi; assets = assetsApi; listeners = [];
   $('gate').hidden = true; $('foot').hidden = false;
   if (draft) drawPick();
+  checkOwner();
   clearTimeout(slow);
   slow = setTimeout(() => { if (!loaded) setStatus('Your books are taking a while to load. Check your connection, then reload the page.'); }, 10000);
   db.collection('books').onSnapshot(snap => {
@@ -686,28 +700,65 @@ async function boot(){
   }, () => { clearTimeout(slow); setStatus("Your books didn't load. Check that you ran the setup in Supabase, then reload the page."); });
 }
 coverUrl = id => sb && id ? sb.storage.from('covers').getPublicUrl(id).data.publicUrl : '';
-$('setupForm').addEventListener('submit', e => {
-  e.preventDefault();
-  const url = $('sbUrl').value.trim().replace(/\/+$/, ''), key = $('sbKey').value.trim();
-  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)){ $('setupErr').textContent = 'The project URL looks like https://yourproject.supabase.co'; return; }
-  if (key.length < 20){ $('setupErr').textContent = 'Paste the whole publishable key.'; return; }
-  try { localStorage.setItem(CFG, JSON.stringify({url, key})); } catch {}
-  $('setupErr').textContent = ''; boot();
-});
 $('signForm').addEventListener('submit', async e => {
   e.preventDefault();
   const btn = $('signBtn'); btn.disabled = true; $('signErr').textContent = '';
   const {error} = await sb.auth.signInWithPassword({email: $('email').value.trim(), password: $('pw').value});
   btn.disabled = false; $('pw').value = '';
-  if (error){ $('signErr').textContent = "That email and password didn't work. Try again."; return; }
+  if (error){ $('signErr').textContent = "That email and passcode didn't work. Try again."; return; }
   boot();
 });
-$('reset').addEventListener('click', () => showGate('setup'));
 $('signout').addEventListener('click', async () => {
   try { await sb.auth.signOut(); } catch {}
-  books = []; loaded = false; db = null; assets = null; listeners = []; render(); setStatus(''); showGate('signin');
+  books = []; loaded = false; db = null; assets = null; listeners = []; $('peopleBtn').hidden = true; render(); setStatus(''); showGate();
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && db) later(); });
+
+// ---- people (owner only; the "people" edge function checks this again on the server) ----
+async function checkOwner(){
+  $('peopleBtn').hidden = true;
+  const me = uid, {data} = await sb.auth.getUser().catch(() => ({}));
+  if (uid === me && db) $('peopleBtn').hidden = data?.user?.app_metadata?.role !== 'owner';
+}
+async function callPeople(opts){
+  const {data, error} = await sb.functions.invoke('people', opts);
+  if (!error) return data;
+  const body = await error.context?.json?.().catch(() => null);
+  throw new Error(body?.error || "That didn't go through. Check your connection and try again.");
+}
+async function loadPeople(){
+  try {
+    const {people} = await callPeople({method: 'GET'});
+    $('plist').innerHTML = people.map(p => `<li>${esc(p.email)}${p.owner ? '<span>Owner</span>' : ''}</li>`).join('');
+  } catch (e) { $('plist').innerHTML = `<li>${esc(e.message)}</li>`; }
+}
+function personMsg(text, bad){ $('personMsg').textContent = text; $('personMsg').classList.toggle('bad', !!bad); }
+function openPeople(){
+  $('personForm').reset(); personMsg(''); $('plist').innerHTML = '<li>Loading…</li>';
+  $('people').hidden = false; document.body.style.overflow = 'hidden'; stopSpin(); loadPeople();
+}
+function closePeople(){
+  $('people').hidden = true; document.body.style.overflow = ''; $('personForm').reset(); personMsg('');
+  if (!$('sphere').hidden) startSpin();
+}
+$('peopleBtn').addEventListener('click', openPeople);
+$('peopleClose').addEventListener('click', closePeople);
+$('people').addEventListener('click', e => { if (e.target === $('people')) closePeople(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('people').hidden) closePeople(); });
+$('personForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = $('pEmail').value.trim(), passcode = $('pCode').value.trim(), btn = $('personAdd');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ personMsg('Enter a full email address.', true); return; }
+  if (passcode.length < 6){ personMsg('Use at least 6 characters for the passcode.', true); return; }
+  btn.disabled = true; btn.textContent = 'Adding…'; personMsg('');
+  try {
+    await callPeople({body: {email, passcode}});
+    $('personForm').reset();
+    personMsg(`Added. They can sign in with ${email} and the passcode ${passcode}`);
+    loadPeople();
+  } catch (err) { personMsg(err.message, true); }
+  btn.disabled = false; btn.textContent = 'Add person';
+});
 boot();
 }
 </script>
