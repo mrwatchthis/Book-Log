@@ -185,6 +185,21 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
 .err{color:var(--danger);min-height:22px;margin:10px 0 0;font-size:15px}
 .foot{text-align:center;margin-top:30px}
 .foot[hidden]{display:none}
+/* Goodreads import */
+.setrow{width:100%;height:52px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:16px;margin-top:4px}
+.imp p,.imp ol{margin:0 0 14px;color:var(--mute);font-size:15px}
+.imp ol{padding-left:22px}.imp li{margin-bottom:8px}
+.imp a{color:var(--acc)}
+.imp h3{font-size:19px;margin:0 0 4px}
+.imp section{border-top:1px solid var(--line);padding:14px 0 2px}
+.imp summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--acc);font-weight:600;font-size:15px}
+.imp .tog{margin:0}
+.imp .names{max-height:300px;overflow-y:auto;margin:0 0 12px}
+.imp .names small{display:block;color:var(--mute);font-size:14px}
+.imp .names label,.imp .names div{padding:6px 0;line-height:1.3;font-size:15px;overflow-wrap:anywhere}
+.imp .stars{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--mute);font-size:14px;margin:0 0 14px}
+.imp .stars span{display:flex;align-items:center;gap:6px}.imp .stars svg{width:22px;height:22px}
+.imp [hidden]{display:none}
 /* icons */
 .ic path,.ic rect{fill:none;stroke:var(--mute);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
 .ic .bk{fill:var(--bg)}
@@ -223,7 +238,7 @@ try { const t = JSON.parse(localStorage.getItem('booklog.prefs'))?.theme; if (t)
     </div>
   <div class="sphere" id="sphere" hidden>
     <div class="stage" id="stage" aria-label="Your books on a spinning sphere"></div>
-    <p class="hint">Swipe to spin it. Tap a book to open it.</p>
+    <p class="hint" id="hint">Swipe to spin it. Tap a book to open it.</p>
   </div>
   <section class="stats" id="stats" hidden aria-label="Year stats">
     <p class="big"><strong id="yCount"></strong><span id="yWord"></span></p>
@@ -299,6 +314,28 @@ try { const t = JSON.parse(localStorage.getItem('booklog.prefs'))?.theme; if (t)
     <label class="f">Color</label>
     <div class="swatches" id="swatches" role="group" aria-label="Color"></div>
     <button class="link" id="setOrig" type="button">Use the original colors</button>
+    <label class="f">Books</label>
+    <button class="setrow" id="setImport" type="button">Import from Goodreads</button>
+  </div>
+</div>
+<div class="sheet" id="impSheet" hidden>
+  <div class="panel imp" role="dialog" aria-modal="true" aria-labelledby="impTitle">
+    <div class="bar">
+      <button class="icbtn" id="impClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      <h2 id="impTitle">Import from Goodreads</h2>
+      <span class="icbtn" aria-hidden="true"></span>
+    </div>
+    <div id="impStart">
+      <ol>
+        <li>Open <a href="https://www.goodreads.com/review/import" target="_blank" rel="noopener">Goodreads import and export</a> in your browser and sign in. The Goodreads app can't export. On a phone, turn on "Request desktop site" if you don't see the button.</li>
+        <li>Tap <b>Export Library</b>, wait for the "Your export" link to appear, then tap it to save the file.</li>
+        <li>Come back here and choose that file. You'll see what it will do before anything is saved.</li>
+      </ol>
+      <button class="go" id="impPick" type="button">Choose the file</button>
+      <input id="impFile" type="file" accept=".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain" aria-label="Goodreads export file" hidden>
+    </div>
+    <div id="impPlan" hidden></div>
+    <p class="err" id="impErr" role="alert"></p>
   </div>
 </div>
 <div class="gate" id="gate" hidden>
@@ -400,7 +437,7 @@ function render(){
   stopSpin();
   if (!loaded) return;
   if (!books.length){
-    list.innerHTML = `<div class="empty"><h2>No books yet</h2><p>Add the first one you've finished. Pick a rating by tapping an icon to fill it in.</p><div class="row">${RATINGS.map(r=>icon(r,false)).join('')}</div><button class="addfirst" type="button" id="addFirst">Add a book</button></div>`;
+    list.innerHTML = `<div class="empty"><h2>No books yet</h2><p>Add the first one you've finished. Pick a rating by tapping an icon to fill it in.</p><div class="row">${RATINGS.map(r=>icon(r,false)).join('')}</div><button class="addfirst" type="button" id="addFirst">Add a book</button><button class="link" type="button" id="impFirst">Import from Goodreads</button></div>`;
     return;
   }
   const q = query.trim().toLowerCase();
@@ -419,14 +456,15 @@ function render(){
 // ---- memory sphere ----
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sph = {ax:-0.3, ay:0, vx:0, vy:0, items:[], drag:null, raf:0, R:120, S:70};
-const SPIN = still ? 0 : 0.004;
+const SPIN = still ? 0 : 0.004, SPHERE_MAX = 150; // more covers than this overlap too much to tap
 function buildSphere(){
-  const rd = books.filter(done), st = $('stage'), n = rd.length, g = Math.PI * (3 - Math.sqrt(5));
+  const all = books.filter(done), rd = all.slice(0, SPHERE_MAX), st = $('stage'), n = rd.length, g = Math.PI * (3 - Math.sqrt(5));
   st.innerHTML = rd.map(b => `<button class="orb" type="button" data-id="${esc(b.id)}" aria-label="${esc(b.title)}, open">${cover(b)}</button>`).join('');
   sph.items = [...st.children].map((el, i) => {
     const y = n === 1 ? 0 : 1 - 2 * (i + .5) / n, rr = Math.sqrt(1 - y * y), ph = i * g;
     return {el, x: Math.cos(ph) * rr, y, z: Math.sin(ph) * rr};
   });
+  $('hint').textContent = 'Swipe to spin it. Tap a book to open it.' + (all.length > n ? ` Showing your latest ${n}; Grid has them all.` : '');
   sizeSphere(); place();
 }
 function sizeSphere(){
@@ -626,6 +664,7 @@ $('file').addEventListener('change', e => {
 });
 $('list').addEventListener('click', async e => {
   if (e.target.closest('#addFirst')){ openSheet(null); return; }
+  if (e.target.closest('#impFirst')){ openImport(); return; }
   const c = e.target.closest('#clr');
   if (c){
     if (!c.classList.contains('sure')){ c.classList.add('sure'); c.textContent = 'Tap again to remove them'; return; }
@@ -730,6 +769,180 @@ $('swatches').addEventListener('click', e => { const b = e.target.closest('[data
 $('setOrig').addEventListener('click', () => changePrefs({theme: ''}));
 addEventListener('keydown', e => { if (e.key === 'Escape') closeSettings(); });
 
+// ---- import from a Goodreads export (CSV) ----
+function parseCsv(text){
+  const rows = []; let row = [], cell = '', quoted = false;
+  text = text.replace(/^\uFEFF/, '');
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (quoted){
+      if (c !== '"') cell += c;
+      else if (text[i+1] === '"'){ cell += '"'; i++; }
+      else quoted = false;
+    }
+    else if (c === '"') quoted = true;
+    else if (c === ','){ row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r'){
+      if (c === '\r' && text[i+1] === '\n') i++;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    }
+    else cell += c;
+  }
+  if (cell || row.length){ row.push(cell); rows.push(row); }
+  const head = (rows.shift() || []).map(h => h.trim());
+  return {head, rows: rows.filter(r => r.some(c => c.trim())).map(r => Object.fromEntries(head.map((h, i) => [h, (r[i] || '').trim()])))};
+}
+// Goodreads writes 2026/12/05; a file re-saved in a spreadsheet may have 12/5/2026
+function grDate(s){
+  let y, m, d, x;
+  if ((x = /^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})$/.exec(s))) [, y, m, d] = x;
+  else if ((x = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s))) [, m, d, y] = x;
+  else return '';
+  const t = new Date(+y, m - 1, +d);
+  return t.getMonth() === m - 1 && t.getDate() === +d ? `${y}-${pad(m)}-${pad(d)}` : '';
+}
+const grText = h => new DOMParser().parseFromString(h.replace(/<br\s*\/?>|<\/p>/gi, '\n'), 'text/html').body.textContent.trim();
+const grStars = n => n >= 5 ? 4 : n >= 3 ? 3 : n >= 1 ? 1 : 0;
+const squash = s => String(s || '').normalize('NFKD').toLowerCase().replace(/&/g, 'and').replace(/[^\p{L}\p{N}]/gu, '');
+const cleanTitle = t => t.replace(/\s*\([^()]*#[^()]*\)\s*$/, '').replace(/\s+/g, ' ').trim() || t; // drops "(Series, #1)"
+const names = s => String(s || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 1 && w !== 'and');
+const sameAuthor = (a, b) => { const x = names(a), y = names(b); return !x.length || !y.length || x.some(w => y.includes(w)); };
+const keysOf = title => { const t = cleanTitle(title), full = squash(t); return {full, base: squash(t.split(':')[0]) || full}; };
+
+function grBook(r){
+  const read = grDate(r['Date Read']), shelf = r['Exclusive Shelf'], added = grDate(r['Date Added']);
+  return {
+    id: r['Book Id'] ? `gr${r['Book Id']}-${uid}` : '', shelf, people: r['Author'] + ' ' + (r['Additional Authors'] || ''),
+    title: cleanTitle(r['Title']), author: r['Author'].replace(/\s+/g, ' '), rating: grStars(+r['My Rating'] || 0),
+    format: /audi/i.test(r['Binding'] || '') ? 'listen' : 'read', finished: shelf === 'read' ? read : '',
+    notes: [r['My Review'], r['Private Notes']].filter(Boolean).map(grText).filter(Boolean).join('\n\n'),
+    added: added ? new Date(added + 'T12:00').getTime() : Date.now()
+  };
+}
+// Sorts the file into new books, books already here (with the blanks it can fill) and skipped ones. Saves nothing.
+function planImport(rows, mine){
+  const plan = {add: [], have: [], toRead: 0, other: 0, reading: 0}, rowsIn = [];
+  for (const r of rows){
+    if (!r['Title']) continue;
+    const g = grBook(r);
+    if (g.shelf === 'to-read') plan.toRead++;
+    else if (g.shelf !== 'read' && g.shelf !== 'currently-reading') plan.other++;
+    else rowsIn.push({...g, ...keysOf(g.title)});
+  }
+  const own = mine.map(b => ({b, ...keysOf(b.title)})), match = new Map(), taken = new Set();
+  const claim = (g, o) => { match.set(g, o.b); taken.add(o.b); };
+  for (const g of rowsIn){
+    const o = own.find(o => o.b.id === g.id) || own.find(o => o.full === g.full && sameAuthor(o.b.author, g.people));
+    if (o) claim(g, o);
+  }
+  // "Verity" and "Verity: A Novel" are the same book, unless the short title could be more than one
+  for (const g of rowsIn) if (!match.has(g)){
+    const near = own.filter(o => (o.full === g.base || o.base === g.full) && sameAuthor(o.b.author, g.people));
+    if (near.length === 1 && !taken.has(near[0].b)) claim(g, near[0]);
+  }
+  let current = mine.some(b => b.current);
+  const fills = new Map();
+  for (const g of rowsIn.sort((a, b) => b.finished.localeCompare(a.finished) || b.added - a.added)){
+    const b = match.get(g);
+    if (b){
+      if (!fills.has(b)) fills.set(b, {});
+      const f = fills.get(b);
+      if (!b.rating && !f.rating && g.rating) f.rating = g.rating;
+      if (!b.finished && !b.current && !f.finished && g.finished) f.finished = g.finished;
+      if (!b.notes && !f.notes && g.notes) f.notes = g.notes;
+      continue;
+    }
+    const twin = plan.add.find(a => a.full === g.full && sameAuthor(a.people, g.people)); // another edition of the same book
+    if (twin){ twin.rating ||= g.rating; twin.finished ||= twin.current ? '' : g.finished; twin.notes ||= g.notes; continue; }
+    if (g.shelf === 'currently-reading'){
+      if (current){ plan.reading++; continue; } // the app holds one current book
+      current = g.current = true;
+    }
+    plan.add.push(g);
+  }
+  for (const [book, fill] of fills) plan.have.push({book, fill});
+  return plan;
+}
+
+let imp = null; // the plan on screen
+const many = (n, one, more) => `${n} ${n === 1 ? one : more || one + 's'}`;
+function drawPlan(){
+  const {add, have, toRead, other, reading} = imp, fills = have.filter(h => Object.keys(h.fill).length);
+  const star = (v, t) => `<span>${icon(byV(v), true)}${t}</span>`;
+  const skipped = [toRead && `${many(toRead, 'want to read book')}`, reading && `${many(reading, 'other book')} you're reading now, since the log holds one at a time`, other && `${many(other, 'book')} on your other shelves`].filter(Boolean);
+  $('impPlan').innerHTML = `
+    <section><h3>${many(add.length, 'new book')}</h3>
+    ${add.length ? `<details><summary>Look through them</summary><div class="names">${add.map((g, i) => `<label class="tog"><input type="checkbox" data-add="${i}" checked><span>${esc(g.title)}<small>${esc(g.author)}${g.current ? ' · reading now' : g.finished ? ' · ' + esc(fmtDate(g.finished)) : ''}</small></span></label>`).join('')}</div></details>
+    <div class="stars">${star(1, '1 or 2 stars')}${star(3, '3 or 4 stars')}${star(4, '5 stars')}</div>` : ''}</section>
+    ${have.length ? `<section><h3>${have.length} already in your log</h3><p>These won't be added twice, and nothing you entered will change.</p>
+    ${fills.length ? `<label class="tog"><input type="checkbox" id="impFill" checked><span>Fill in missing ratings, dates and notes on ${fills.length} of them</span></label>` : ''}
+    <details><summary>See which ones</summary><div class="names">${have.map(h => `<div>${esc(h.book.title)}<small>${esc(h.book.author)}</small></div>`).join('')}</div></details></section>` : ''}
+    ${skipped.length ? `<section><h3>Skipped</h3><p>${skipped.map(esc).join('<br>')}</p></section>` : ''}
+    <button class="go" id="impGo" type="button"></button>
+    <button class="link" id="impBack" type="button">Choose a different file</button>`;
+  $('impStart').hidden = true; $('impPlan').hidden = false; labelGo();
+}
+const chosen = () => ({
+  add: [...$('impPlan').querySelectorAll('[data-add]')].filter(c => c.checked).map(c => imp.add[c.dataset.add]),
+  fill: $('impFill')?.checked ? imp.have.filter(h => Object.keys(h.fill).length) : []
+});
+function labelGo(){
+  const {add, fill} = chosen(), b = $('impGo');
+  b.disabled = !add.length && !fill.length;
+  b.textContent = add.length ? `Add ${many(add.length, 'book')}` : fill.length ? `Update ${many(fill.length, 'book')}` : 'Nothing to import';
+}
+function resetImport(){ imp = null; $('impStart').hidden = false; $('impPlan').hidden = true; $('impPlan').innerHTML = ''; $('impErr').textContent = ''; $('impFile').value = ''; }
+function openImport(){ resetImport(); $('impSheet').hidden = false; document.body.style.overflow = 'hidden'; $('impClose').focus(); }
+function closeImport(){ if ($('impSheet').hidden) return; $('impSheet').hidden = true; document.body.style.overflow = ''; resetImport(); }
+async function readImport(file){
+  const who = uid;
+  $('impErr').textContent = ''; $('impPick').disabled = true;
+  try {
+    const {head, rows} = parseCsv(await file.text());
+    if (!['Title', 'Author', 'Exclusive Shelf'].every(h => head.includes(h))){ $('impErr').textContent = "That doesn't look like a Goodreads export. Choose the .csv file Goodreads gave you."; return; }
+    try { await refresh(); } catch { $('impErr').textContent = "I can't reach your saved books right now. Try again in a moment."; return; }
+    if (uid !== who || $('impSheet').hidden) return;
+    imp = planImport(rows, books); drawPlan();
+  } catch { $('impErr').textContent = "That file couldn't be read. Try exporting it again."; }
+  finally { $('impPick').disabled = false; $('impFile').value = ''; }
+}
+async function runImport(){
+  const {add, fill} = chosen(), go = $('impGo'), who = uid, now = Date.now(), plan = imp;
+  go.disabled = true; go.textContent = 'Importing…'; $('impErr').textContent = '';
+  $('impPlan').querySelectorAll('input,#impBack').forEach(el => el.disabled = true);
+  try {
+    const rows = add.map(g => ({id: g.id ||= 'b' + now.toString(36) + Math.random().toString(36).slice(2, 10), title: g.title, author: g.author, rating: g.rating,
+      format: g.format, current: !!g.current, finished: g.finished, notes: g.notes, added: g.added, updated: now}));
+    // ids stay the same, so trying again after a dropped connection can't add a book twice
+    for (let i = 0; i < rows.length; i += 200){
+      const {error} = await sb.from('books').upsert(rows.slice(i, i + 200), {onConflict: 'id', ignoreDuplicates: true});
+      if (error) throw error;
+    }
+    for (let i = 0; i < fill.length; i += 6) await Promise.all(fill.slice(i, i + 6).map(async h => {
+      const {error} = await sb.from('books').update({...h.fill, updated: now}).eq('id', h.book.id);
+      if (error) throw error;
+    }));
+    if (uid !== who) return;
+    later();
+    if (imp === plan) closeImport();
+    toast([add.length && `${many(add.length, 'book')} added`, fill.length && `${fill.length} filled in`].filter(Boolean).join(', ') + '.');
+  } catch {
+    if (uid !== who) return;
+    later();
+    if (imp !== plan){ toast("The import didn't finish. Import the file again to pick up the rest."); return; }
+    $('impPlan').querySelectorAll('input,#impBack').forEach(el => el.disabled = false);
+    labelGo(); $('impErr').textContent = "The import didn't finish. Try again and it will pick up the rest.";
+  }
+}
+$('setImport').addEventListener('click', () => { closeSettings(); openImport(); });
+$('impClose').addEventListener('click', closeImport);
+$('impSheet').addEventListener('click', e => { if (e.target === $('impSheet')) closeImport(); });
+$('impPick').addEventListener('click', () => $('impFile').click());
+$('impFile').addEventListener('change', e => { const f = e.target.files?.[0]; if (f) readImport(f); });
+$('impPlan').addEventListener('change', labelGo);
+$('impPlan').addEventListener('click', e => { if (e.target.id === 'impGo') runImport(); else if (e.target.id === 'impBack') resetImport(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') closeImport(); });
+
 render();
 
 // ---- data (Supabase) ----
@@ -741,9 +954,14 @@ let sb = null, uid = null, listeners = [];
 const toRow = d => { const {coverId, ...rest} = d; return 'coverId' in d ? {...rest, cover_id: coverId || ''} : rest; };
 const fromRow = r => { const {cover_id, user_id, id, ...rest} = r; return {...rest, coverId: cover_id || ''}; };
 async function refresh(){
-  const {data, error} = await sb.from('books').select('*');
-  if (error) throw error;
-  const snap = {docs: (data || []).map(r => ({id: r.id, data: () => fromRow(r)}))};
+  const rows = [], PAGE = 1000; // Supabase returns at most 1000 rows at a time
+  for (;;){
+    const {data, error} = await sb.from('books').select('*').order('id').range(rows.length, rows.length + PAGE - 1);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < PAGE) break;
+  }
+  const snap = {docs: rows.map(r => ({id: r.id, data: () => fromRow(r)}))};
   listeners.forEach(f => f(snap));
 }
 const later = () => refresh().catch(() => {});
@@ -764,7 +982,7 @@ const assetsApi = {
   },
   delete: async path => { await sb.storage.from('covers').remove([path]); }
 };
-function showGate(){ $('gate').hidden = false; $('foot').hidden = true; setStatus(''); uid = null; clearPrefs(); }
+function showGate(){ $('gate').hidden = false; $('foot').hidden = true; setStatus(''); uid = null; clearPrefs(); closeImport(); }
 let slow = 0;
 function setStatus(m){ let st = $('status'); if (!st){ $('list').innerHTML = '<p class="note" id="status"></p>'; st = $('status'); } st.textContent = m; }
 async function boot(){
