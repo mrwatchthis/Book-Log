@@ -205,6 +205,25 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
 .imp .stars{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--mute);font-size:14px;margin:0 0 14px}
 .imp .stars span{display:flex;align-items:center;gap:6px}.imp .stars svg{width:22px;height:22px}
 .imp [hidden]{display:none}
+/* quick rate */
+.qopen{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 16px;margin-bottom:6px}
+.qopen[hidden]{display:none}
+.qopen span{color:var(--mute);font-weight:400;font-size:14px}
+.qcv{width:min(150px,20vh);margin:4px auto 12px}
+.qt{font-family:"Young Serif",Georgia,serif;font-size:22px;line-height:1.2;text-align:center;overflow-wrap:anywhere}
+.qa{text-align:center;color:var(--mute);font-size:15px;margin:4px 0 14px}
+.quick .rates{margin-bottom:14px}
+.years{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:18px}
+.years>*{height:46px;width:100%;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:16px;text-align:center;text-align-last:center;padding:0;appearance:none;-webkit-appearance:none}
+.years>.set{border-color:var(--acc);background:var(--acc);color:var(--on);font-weight:700}
+.qnav{display:grid;grid-template-columns:96px 1fr;gap:10px}
+.qnav button{height:52px;border-radius:26px;border:1px solid var(--line);font-weight:600}
+.qnav button:disabled{opacity:.4}
+.qend{text-align:center;padding:26px 0 8px}
+.qend p{color:var(--mute);margin:10px 0 22px}
+.finyear{color:var(--mute);font-size:14px;margin:-8px 0 16px}
+.finyear[hidden]{display:none}
+.finyear button{color:var(--acc);text-decoration:underline;min-height:44px;padding:0 6px}
 /* icons */
 .ic path,.ic rect{fill:none;stroke:var(--mute);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
 .ic .bk{fill:var(--bg)}
@@ -301,7 +320,8 @@ try { const t = JSON.parse(localStorage.getItem('booklog.prefs'))?.theme; if (t)
     <input class="in" id="narrator" autocomplete="off" autocapitalize="words" enterkeyhint="done"></div>
     <label class="tog"><input type="checkbox" id="current"><span id="curLbl">I'm listening to this now</span></label>
     <div id="finWrap"><label class="f" for="finished">Date finished</label>
-    <input class="in" id="finished" type="date"></div>
+    <input class="in" id="finished" type="date">
+    <p class="finyear" id="finYear" hidden><span></span><button type="button">Remove the year</button></p></div>
     <label class="f" for="notes">Notes</label>
     <textarea class="in ta" id="notes" rows="3" placeholder="A line or two on why you rated it this way"></textarea>
     </div>
@@ -320,6 +340,7 @@ try { const t = JSON.parse(localStorage.getItem('booklog.prefs'))?.theme; if (t)
     <div class="swatches" id="swatches" role="group" aria-label="Color"></div>
     <button class="link" id="setOrig" type="button">Use the original colors</button>
     <label class="f">Books</label>
+    <button class="setrow qopen" id="quickOpen" type="button" aria-haspopup="dialog" hidden></button>
     <button class="setrow" id="setImport" type="button">Import from Goodreads</button>
     <p class="setnote">Missing covers are looked up on <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>, which gets the book's title and author. Tap a cover in a book to use your own.</p>
   </div>
@@ -342,6 +363,16 @@ try { const t = JSON.parse(localStorage.getItem('booklog.prefs'))?.theme; if (t)
     </div>
     <div id="impPlan" hidden></div>
     <p class="err" id="impErr" role="alert"></p>
+  </div>
+</div>
+<div class="sheet" id="quickSheet" hidden>
+  <div class="panel quick" role="dialog" aria-modal="true" aria-labelledby="quickTitle">
+    <div class="bar">
+      <button class="icbtn" id="quickClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      <h2 id="quickTitle">Quick rate</h2>
+      <span class="icbtn" aria-hidden="true"></span>
+    </div>
+    <div id="quickBody"></div>
   </div>
 </div>
 <div class="gate" id="gate" hidden>
@@ -390,7 +421,8 @@ const FMT = {
 const fmtOf = b => FMT[b.format] ? b.format : 'listen';
 const pad = n => String(n).padStart(2, '0');
 const today = () => { const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`; };
-const fmtDate = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], m[2]-1, +m[3]).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}) : ''; };
+const yearOnly = s => /^\d{4}$/.test(s || ''); // a finished date can be just a year, when that's all anyone knows
+const fmtDate = s => { if (yearOnly(s)) return s; const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], m[2]-1, +m[3]).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}) : ''; };
 const done = b => !b.current;
 let statYear = new Date().getFullYear();
 function renderNow(){
@@ -433,6 +465,8 @@ function render(){
   $('fmenu').innerHTML = `<button type="button" role="menuitemradio" data-f="0" aria-checked="${filter===0}"><span class="dot">●</span>All books</button>` +
     RATINGS.map(r => `<button type="button" role="menuitemradio" data-f="${r.v}" aria-checked="${filter===r.v}">${icon(r,true)}${r.label}</button>`).join('');
   $('vrow').hidden = !(loaded && books.length);
+  const left = loaded ? unrated().length : 0;
+  $('quickOpen').hidden = !left; $('quickOpen').innerHTML = `Quick rate <span>${left === 1 ? '1 book has' : left + ' books have'} no rating</span>`;
   if (loaded && books.length){ renderNow(); renderStats(); } else { $('now').hidden = true; $('stats').hidden = true; }
   for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.view === view);
   const sp = loaded && books.length > 0 && view === 'sphere';
@@ -497,7 +531,7 @@ function tick(){
   place();
   sph.raf = requestAnimationFrame(tick);
 }
-function startSpin(){ if (!sph.raf && !document.hidden && $('sheet').hidden) sph.raf = requestAnimationFrame(tick); }
+function startSpin(){ if (!sph.raf && !document.hidden && $('sheet').hidden && $('quickSheet').hidden) sph.raf = requestAnimationFrame(tick); }
 function stopSpin(){ cancelAnimationFrame(sph.raf); sph.raf = 0; }
 const stage = $('stage');
 stage.addEventListener('pointerdown', e => {
@@ -554,6 +588,11 @@ function drawFmt(){
   $('narrWrap').hidden = draft.format !== 'listen';
   $('curLbl').textContent = draft.format === 'read' ? "I'm reading this now" : "I'm listening to this now";
   $('finWrap').hidden = draft.current;
+  drawFinYear();
+}
+function drawFinYear(){
+  const y = yearOnly(draft.finished);
+  $('finYear').hidden = !y; if (y) $('finYear').firstChild.textContent = `Finished in ${draft.finished}. Pick a date if you know it.`;
 }
 const saveLabel = () => draft?.id ? 'Update' : 'Add';
 function openSheet(b, restore){
@@ -590,7 +629,7 @@ async function shrink(file){
 async function save(){
   if (!draft) return;
   draft.title = $('title').value.trim(); draft.author = $('author').value.trim();
-  draft.narrator = $('narrator').value.trim(); draft.notes = $('notes').value.trim(); draft.current = $('current').checked; draft.finished = $('finished').value;
+  draft.narrator = $('narrator').value.trim(); draft.notes = $('notes').value.trim(); draft.current = $('current').checked; draft.finished = $('finished').value || (yearOnly(draft.finished) ? draft.finished : '');
   if (!draft.title){ toast('Add a title first.'); showTab('book'); $('title').focus(); return; }
   if (!db){ toast("I can't reach your saved books right now."); return; }
   const btn = $('save'); btn.disabled = true; btn.textContent = 'Saving…'; smenuOpen(false); toast('Saving…');
@@ -653,7 +692,8 @@ document.querySelector('.tabs').addEventListener('click', e => { const b = e.tar
 $('narrator').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); e.target.blur(); } });
 $('narrator').addEventListener('input', e => draft && (draft.narrator = e.target.value));
 $('notes').addEventListener('input', e => draft && (draft.notes = e.target.value));
-$('finished').addEventListener('input', e => draft && (draft.finished = e.target.value));
+$('finished').addEventListener('input', e => { if (!draft) return; draft.finished = e.target.value; drawFinYear(); });
+$('finYear').addEventListener('click', e => { if (e.target.closest('button') && draft){ draft.finished = ''; drawFinYear(); } });
 $('current').addEventListener('change', e => { if (!draft) return; draft.current = e.target.checked; if (!draft.current && !draft.finished){ draft.finished = today(); $('finished').value = draft.finished; } drawFmt(); });
 $('fmt').addEventListener('click', e => { const b = e.target.closest('[data-fmt]'); if (!b || !draft) return; draft.format = b.dataset.fmt; drawFmt(); });
 $('now').addEventListener('click', () => { const b = books.find(x => x.id === $('now').dataset.id); if (b) openSheet(b); });
@@ -948,6 +988,93 @@ $('impPlan').addEventListener('change', labelGo);
 $('impPlan').addEventListener('click', e => { if (e.target.id === 'impGo') runImport(); else if (e.target.id === 'impBack') resetImport(); });
 addEventListener('keydown', e => { if (e.key === 'Escape') closeImport(); });
 
+// ---- quick rate ----
+// Goes through the unrated books one at a time. Every tap saves on its own, so closing it never loses anything.
+const unrated = () => books.filter(b => !b.rating && done(b));
+let quick = null; // {list: [{id, rating, finished, was, saved, chain}], i}
+const answered = e => !!(e.rating && e.finished);
+function openQuick(ids){
+  const from = ids ? books.filter(b => ids.includes(b.id)) : unrated();
+  if (!from.length) return;
+  quick = {i: 0, list: from.map(b => { const v = {rating: b.rating || 0, finished: b.finished || ''}; return {id: b.id, title: b.title, ...v, was: v.finished, saved: v, chain: Promise.resolve()}; })};
+  $('quickSheet').hidden = false; document.body.style.overflow = 'hidden'; stopSpin(); drawQuick(); $('quickClose').focus();
+}
+function closeQuick(){
+  if ($('quickSheet').hidden) return;
+  $('quickSheet').hidden = true; document.body.style.overflow = ''; quick = null; $('quickBody').innerHTML = '';
+  if (uid){ render(); later(); }
+}
+function drawQuick(){
+  const {list, i} = quick, e = list[i];
+  document.querySelector('.quick').scrollTop = 0;
+  if (!e){
+    const n = list.filter(e => e.rating).length, rest = list.length - n;
+    $('quickTitle').textContent = 'Quick rate';
+    $('quickBody').innerHTML = `<div class="qend"><h2>${rest ? "That's all of them" : 'Every book is rated'}</h2><p>You rated ${n === 1 ? '1 book' : n + ' books'}${rest ? ` and left ${rest} without a rating` : ''}.</p>
+      <button class="go" type="button" data-q="close">Done</button>${rest ? '<button class="link" type="button" data-q="again">Go through the unrated ones again</button>' : ''}</div>`;
+    return;
+  }
+  const b = books.find(b => b.id === e.id) || {id: e.id, title: e.title};
+  $('quickTitle').textContent = `${i + 1} of ${list.length}`;
+  $('quickBody').innerHTML = `<div class="cv qcv" data-id="${esc(b.id)}">${cover(b)}</div><div class="qt">${esc(b.title)}</div><p class="qa">${esc(b.author)}</p>
+    <div class="rates" id="qRates" role="group" aria-label="Rating"></div>
+    <label class="f" id="qYearLbl">Year finished</label><div class="years" id="qYears" role="group" aria-labelledby="qYearLbl"></div>
+    <div class="qnav"><button type="button" data-q="back" ${i ? '' : 'disabled'}>Back</button><button type="button" data-q="next" id="qNext"></button></div>`;
+  drawAnswers();
+}
+function drawAnswers(){
+  const e = quick.list[quick.i], y = +e.finished.slice(0, 4), now = new Date().getFullYear(), older = now - 7;
+  $('qRates').innerHTML = RATINGS.map(r => `<button class="rate" type="button" data-v="${r.v}" aria-pressed="${e.rating === r.v}" aria-label="${r.label}">${icon(r, e.rating === r.v)}<span>${r.label}</span></button>`).join('');
+  $('qYears').innerHTML = Array.from({length: 7}, (_, k) => now - k).map(n => `<button type="button" data-year="${n}" class="${n === y ? 'set' : ''}" aria-pressed="${n === y}">${n}</button>`).join('') +
+    `<select aria-label="An older year" class="${y && y <= older ? 'set' : ''}"><option value="">Older</option>${Array.from({length: 60}, (_, k) => older - k).map(n => `<option ${n === y ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+  $('qNext').textContent = answered(e) ? 'Next' : e.rating ? 'Next, without a year' : e.finished ? 'Next, without a rating' : 'Skip';
+}
+function moveQuick(by){ quick.i += by; drawQuick(); }
+async function answer(field, value){
+  const e = quick.list[quick.i], before = answered(e);
+  e[field] = value; drawAnswers();
+  const ok = await (e.chain = e.chain.then(() => saveAnswer(e, field, value)));
+  const here = () => quick && quick.list[quick.i] === e;
+  // move on once both answers are saved, but not when changing an answer given earlier
+  if (ok && !before && answered(e) && answered(e.saved) && here()) setTimeout(() => { if (here()) moveQuick(1); }, 350);
+}
+async function saveAnswer(e, field, value){
+  let ok = false;
+  try {
+    const {data, error} = await sb.from('books').update({[field]: value, updated: Date.now()}).eq('id', e.id).select('id');
+    ok = !error && data.length > 0;
+  } catch {}
+  if (ok){
+    e.saved = {...e.saved, [field]: value};
+    const b = books.find(b => b.id === e.id); if (b) b[field] = value;
+    if (!quick) later();
+  } else {
+    if (e[field] === value) e[field] = e.saved[field];
+    if (quick?.list[quick.i] === e) drawAnswers();
+    toast(`"${e.title}" didn't save. Try again in a moment.`);
+  }
+  return ok;
+}
+function pickYear(y){
+  const e = quick.list[quick.i], same = e.finished.slice(0, 4) === y;
+  if (same && !yearOnly(e.finished)) return; // keep an exact date
+  answer('finished', same ? '' : e.was.slice(0, 4) === y ? e.was : y);
+}
+$('quickOpen').addEventListener('click', () => { closeSettings(); openQuick(); });
+$('quickClose').addEventListener('click', closeQuick);
+$('quickSheet').addEventListener('click', e => { if (e.target === $('quickSheet')) closeQuick(); });
+$('quickBody').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !quick) return;
+  const {v, year, q} = b.dataset;
+  if (v) answer('rating', quick.list[quick.i].rating === +v ? 0 : +v);
+  else if (year) pickYear(year);
+  else if (q === 'close') closeQuick();
+  else if (q === 'again') openQuick(quick.list.filter(e => !e.rating).map(e => e.id));
+  else if (q) moveQuick(q === 'back' ? -1 : 1);
+});
+$('quickBody').addEventListener('change', e => { if (quick && e.target.value) pickYear(e.target.value); });
+addEventListener('keydown', e => { if (e.key === 'Escape') closeQuick(); });
+
 // ---- cover lookup (Open Library) ----
 // Fills in covers for books that have none, one a second as Open Library asks, while the app is on screen.
 // A found cover is saved as a link in cover_id; covers people add themselves are storage paths.
@@ -1056,7 +1183,7 @@ const assetsApi = {
   },
   delete: async path => { if (!isLink(path)) await sb.storage.from('covers').remove([path]); }
 };
-function showGate(){ $('gate').hidden = false; $('foot').hidden = true; setStatus(''); uid = null; clearPrefs(); closeImport(); try { localStorage.removeItem(NOCOVER); } catch {} }
+function showGate(){ $('gate').hidden = false; $('foot').hidden = true; setStatus(''); uid = null; clearPrefs(); closeImport(); closeQuick(); try { localStorage.removeItem(NOCOVER); } catch {} }
 let slow = 0;
 function setStatus(m){ let st = $('status'); if (!st){ $('list').innerHTML = '<p class="note" id="status"></p>'; st = $('status'); } st.textContent = m; }
 async function boot(){
