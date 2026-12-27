@@ -108,6 +108,10 @@ padding:calc(10px) calc(18px + var(--sr)) calc(24px + var(--sb)) calc(18px + var
 .icbtn svg{width:26px;height:26px}
 .icbtn[aria-expanded=true]{background:var(--card)}
 .smwrap{position:relative}
+#sheet .bar{gap:6px}
+#sheet .bar h2{flex:1;min-width:0}
+.savebtn{height:44px;min-width:92px;padding:0 18px;border-radius:22px;background:var(--acc);color:var(--on);font-size:16px;font-weight:700;flex:none}
+.savebtn:disabled{opacity:.6}
 .menu button:disabled{opacity:.45}
 .menu button[hidden]{display:none}
 .menu .mdel{color:var(--danger)}
@@ -263,10 +267,10 @@ try { const t = JSON.parse(localStorage.getItem('booklog.prefs'))?.theme; if (t)
     <div class="bar">
       <button class="icbtn" id="cancel" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
       <h2 id="sheetTitle">Add a book</h2>
+      <button class="savebtn" id="save" type="button">Update</button>
       <div class="smwrap">
         <button class="icbtn" id="more" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
         <div class="menu" id="smenu" role="menu" hidden>
-          <button type="button" role="menuitem" id="save">Save</button>
           <button type="button" role="menuitem" id="addAnother">Add a book</button>
           <button type="button" role="menuitem" class="mdel" id="del">Delete this book</button>
         </div>
@@ -549,6 +553,7 @@ function drawFmt(){
   $('curLbl').textContent = draft.format === 'read' ? "I'm reading this now" : "I'm listening to this now";
   $('finWrap').hidden = draft.current;
 }
+const saveLabel = () => draft?.id ? 'Update' : 'Add';
 function openSheet(b, restore){
   draft = restore || (b ? {id:b.id, title:b.title, author:b.author, rating:b.rating||0, coverId:b.coverId||'', format:fmtOf(b), narrator:b.narrator||'', current:!!b.current, finished:b.finished||'', notes:b.notes||'', file:null, preview:''}
                         : {id:null, title:'', author:'', rating:0, coverId:'', format:'listen', narrator:'', current:false, finished:today(), notes:'', file:null, preview:''});
@@ -558,7 +563,7 @@ function openSheet(b, restore){
   $('narrator').value = draft.narrator || ''; $('current').checked = !!draft.current; $('finished').value = draft.finished || ''; $('notes').value = draft.notes || '';
   drawFmt(); showTab(draft.tab || 'book');
   $('del').hidden = !draft.id; $('del').classList.remove('sure'); $('del').textContent = 'Delete this book';
-  $('save').disabled = false; $('save').textContent = 'Save'; smenuOpen(false);
+  $('save').disabled = false; $('save').textContent = saveLabel(); smenuOpen(false);
   drawRates(); drawPick();
   $('sheet').hidden = false; document.body.style.overflow = 'hidden'; stopSpin();
   if (!draft.id && !restore) setTimeout(() => $('title').focus(), 250);
@@ -605,9 +610,9 @@ async function save(){
     if (oldCover && assets) assets.delete(oldCover).catch(()=>{});
     const isNew = !draft.id;
     closeSheet();
-    toast(isNew ? 'Book added.' : 'Saved.');
+    toast(isNew ? 'Book added.' : 'Book updated.');
   } catch (e) {
-    btn.disabled = false; btn.textContent = 'Save';
+    btn.disabled = false; btn.textContent = saveLabel();
     toast("That didn't save. Try again in a moment.");
   }
 }
