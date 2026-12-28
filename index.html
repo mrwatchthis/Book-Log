@@ -454,7 +454,9 @@ const today = () => { const t = new Date(); return `${t.getFullYear()}-${pad(t.g
 const yearOnly = s => /^\d{4}$/.test(s || ''); // a finished date can be just a year, when that's all anyone knows
 const fmtDate = s => { if (yearOnly(s)) return s; const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], m[2]-1, +m[3]).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}) : ''; };
 const done = b => !b.current;
-let statYear = new Date().getFullYear();
+// 0 is all years. Each person's last pick is remembered on this device
+let statYear = 0;
+const yearKey = () => 'booklog.year.' + uid;
 function renderNow(){
   const c = books.find(b => b.current), el = $('now');
   el.hidden = !c; if (!c) return;
@@ -465,7 +467,7 @@ function renderNow(){
 function renderStats(){
   const el = $('stats'), fin = books.filter(b => done(b) && /^\d{4}/.test(b.finished || ''));
   const years = [...new Set(fin.map(b => +b.finished.slice(0,4)).concat(new Date().getFullYear()))].sort((a,b) => a-b);
-  if (statYear && !years.includes(statYear)) statYear = years[years.length-1];
+  if (statYear && !years.includes(statYear)) statYear = 0;
   const yb = statYear ? fin.filter(b => +b.finished.slice(0,4) === statYear) : fin, n = yb.length;
   $('ybtn').innerHTML = (statYear ? esc(statYear) : 'All') + '<svg class="car" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>';
   $('ymenu').innerHTML = `<button type="button" role="menuitemradio" data-y="0" aria-checked="${statYear===0}">All years</button>` + years.slice().reverse().map(y => `<button type="button" role="menuitemradio" data-y="${y}" aria-checked="${y===statYear}">${y}</button>`).join('');
@@ -739,7 +741,7 @@ $('fmt').addEventListener('click', e => { const b = e.target.closest('[data-fmt]
 $('now').addEventListener('click', () => { const b = books.find(x => x.id === $('now').dataset.id); if (b) openSheet(b); });
 const ymenuOpen = open => { $('ymenu').hidden = !open; $('ybtn').setAttribute('aria-expanded', open); };
 $('ybtn').addEventListener('click', e => { e.stopPropagation(); ymenuOpen($('ymenu').hidden); });
-$('ymenu').addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (!b) return; statYear = +b.dataset.y; ymenuOpen(false); renderStats(); if (!$('sphere').hidden) buildSphere(); });
+$('ymenu').addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (!b) return; statYear = +b.dataset.y; try { localStorage.setItem(yearKey(), statYear); } catch {} ymenuOpen(false); renderStats(); if (!$('sphere').hidden) buildSphere(); });
 document.addEventListener('click', e => { if (!$('ymenu').hidden && !e.target.closest('.ywrap')) ymenuOpen(false); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ymenu').hidden) ymenuOpen(false); });
 $('file').addEventListener('change', e => {
@@ -1349,6 +1351,7 @@ async function boot(){
   returned = true;
   uid = data.session.user.id; db = dbApi; assets = assetsApi; listeners = [];
   $('gate').hidden = true; $('foot').hidden = false; loadPrefs(data.session.user);
+  statYear = 0; try { statYear = +localStorage.getItem(yearKey()) || 0; } catch {}
   if (draft) drawPick();
   clearTimeout(slow);
   slow = setTimeout(() => { if (!loaded) setStatus('Your books are taking a while to load. Check your connection, then reload the page.'); }, 10000);
