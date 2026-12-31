@@ -87,6 +87,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
 background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--acc) 18%,transparent) 0,color-mix(in srgb,var(--acc) 7%,transparent) 34%,transparent 62%)}
 .orb{position:absolute;left:50%;top:50%;border-radius:9px;overflow:hidden;background:var(--card);box-shadow:0 4px 14px #0009;will-change:transform,opacity}
 .orb img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.stage .none{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--mute)}
 .orb .ph{padding:6px}.orb .ph b{font-size:12px;-webkit-line-clamp:5}.orb .ph i{display:none}
 .sph-c{text-align:center;margin:6px 0 0;font-family:"Young Serif",Georgia,serif;font-size:22px}
 .hint{text-align:center;color:var(--mute);font-size:14px;margin:2px 0 0}
@@ -139,7 +140,7 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
 /* iPhones size a native-looking date box wider than its column, so drop the native look */
 .in[type=date]{-webkit-appearance:none;appearance:none;max-width:100%}
 .in[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
-.rates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 22px}
+.rates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0 22px}
 .rate{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0 8px;border-radius:14px;border:1px solid transparent;font-size:13px;color:var(--mute)}
 .rate svg{width:52px;height:52px;transition:transform .15s}
 .rate[aria-pressed=true]{background:var(--card);border-color:var(--line);color:var(--ink)}
@@ -169,10 +170,14 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
 .big strong{display:block;color:var(--ink);font-family:"Young Serif",Georgia,serif;font-weight:400;font-size:48px;line-height:1.05}
 .sbar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line);gap:2px}
 .sbar i{display:block;height:100%}
-.legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px;text-align:center;font-size:13px;color:var(--mute)}
+.legend{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px;text-align:center;font-size:13px;color:var(--mute)}
 .legend div{display:flex;flex-direction:column;align-items:center;gap:2px}
 .legend svg{width:30px;height:30px}
 .legend b{color:var(--ink);font-size:17px}
+.legend button{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;padding:6px 0;border-radius:12px;font-size:inherit;color:inherit}
+.legend button:active{background:var(--line)}
+.legend button:disabled{opacity:.5}
+#sheetTitle svg{width:24px;height:24px;vertical-align:-5px;margin-right:6px}
 .fmtline{display:flex;justify-content:center;gap:16px;margin-top:10px;font-size:14px;color:var(--mute)}
 .fmtline span{display:flex;align-items:center;gap:5px}.fmtline svg{width:16px;height:16px}
 .fb{position:absolute;left:6px;top:6px;width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--bg) 85%,transparent);display:grid;place-items:center;color:var(--ink)}
@@ -275,7 +280,7 @@ try { const t = JSON.parse(localStorage.getItem('booklog.prefs'))?.theme; if (t)
     <div class="rgrp">
     <button class="plusb" id="addBtn" type="button" aria-label="Add a book"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
     <div class="ywrap">
-      <button class="chip" id="ybtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Choose the year for your stats"></button>
+      <button class="chip" id="ybtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Choose the year for these books and stats"></button>
       <div class="menu" id="ymenu" role="menu" hidden></div>
     </div>
   </div>
@@ -424,11 +429,13 @@ try { const t = JSON.parse(localStorage.getItem('booklog.prefs'))?.theme; if (t)
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-// Rating icons: outline until chosen, then filled in their own colour. Saved as v; 2 was a retired rating, don't reuse it
+// Rating icons: outline until chosen, then filled in their own colour. Saved as v
 const thumb = '<path class="s" d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H8V10l3.9-7.9A3.13 3.13 0 0 1 15 5.88Z"/><rect class="s" x="2.5" y="10" width="5.5" height="12" rx="1.6"/>';
 const RATINGS = [
   {v:1, key:'tomb', label:'Dead to me', c:'var(--tomb)', vb:'0 0 24 24',
    svg:'<path class="s" d="M5.5 21V9.5a6.5 6.5 0 0 1 13 0V21Z"/><path class="x" d="M12 8v7M9.3 10.5h5.4"/><path d="M3 21.5h18"/>'},
+  {v:2, key:'down', label:'Not for me', c:'var(--down)', vb:'0 0 24 24',
+   svg:'<g transform="rotate(180 12 12)">'+thumb+'</g>'},
   {v:3, key:'up', label:'Liked it', c:'var(--up)', vb:'0 0 24 24', svg:thumb},
   {v:4, key:'two', label:'Loved it', c:'var(--two)', vb:'0 0 34 24',
    svg:'<g transform="translate(0 3) scale(.86)">'+thumb.replace(/class="s"/g,'class="s bk"')+'</g><g transform="translate(10.5 0) scale(.96)">'+thumb.replace(/class="s"/g,'class="s bk"')+'</g>'}
@@ -453,7 +460,11 @@ const today = () => { const t = new Date(); return `${t.getFullYear()}-${pad(t.g
 const yearOnly = s => /^\d{4}$/.test(s || ''); // a finished date can be just a year, when that's all anyone knows
 const fmtDate = s => { if (yearOnly(s)) return s; const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], m[2]-1, +m[3]).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}) : ''; };
 const done = b => !b.current;
-let statYear = new Date().getFullYear();
+// The sphere and the shelf each have their own year; the stats go with the one on screen.
+// 0 is all years. Each person's last picks are remembered on this device
+const picked = {sphere: 0, grid: 0};
+const yearKey = v => 'booklog.year.' + (v === 'grid' ? 'shelf.' : '') + uid;
+const inYear = (b, y) => !y || +(b.finished || '').slice(0,4) === y;
 function renderNow(){
   const c = books.find(b => b.current), el = $('now');
   el.hidden = !c; if (!c) return;
@@ -461,17 +472,20 @@ function renderNow(){
   el.dataset.id = c.id;
   el.innerHTML = `<div class="th">${cover(c)}</div><div><small>${f.svg}${f.now}</small><b>${esc(c.title)}</b><span>${esc(c.author)}${c.narrator ? ' · read by ' + esc(c.narrator) : ''}</span></div>`;
 }
+let counted = []; // the books behind the numbers in the stats, for tapping a rating
 function renderStats(){
   const el = $('stats'), fin = books.filter(b => done(b) && /^\d{4}/.test(b.finished || ''));
   const years = [...new Set(fin.map(b => +b.finished.slice(0,4)).concat(new Date().getFullYear()))].sort((a,b) => a-b);
-  if (statYear && !years.includes(statYear)) statYear = years[years.length-1];
-  const yb = statYear ? fin.filter(b => +b.finished.slice(0,4) === statYear) : fin, n = yb.length;
+  for (const v in picked) if (!years.includes(picked[v])) picked[v] = 0;
+  const statYear = picked[view];
+  const yb = fin.filter(b => inYear(b, statYear)), n = yb.length;
   $('ybtn').innerHTML = (statYear ? esc(statYear) : 'All') + '<svg class="car" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>';
   $('ymenu').innerHTML = `<button type="button" role="menuitemradio" data-y="0" aria-checked="${statYear===0}">All years</button>` + years.slice().reverse().map(y => `<button type="button" role="menuitemradio" data-y="${y}" aria-checked="${y===statYear}">${y}</button>`).join('');
   $('yCount').textContent = n; $('yWord').textContent = (n === 1 ? 'book finished' : 'books finished') + (statYear ? ' in ' + statYear : ' in all');
   const cnt = v => yb.filter(b => (b.rating||0) === v).length;
   $('sbar').innerHTML = n ? RATINGS.map(r => cnt(r.v) ? `<i style="width:${cnt(r.v)/n*100}%;background:${r.c}" title="${r.label}"></i>` : '').join('') + (cnt(0) ? `<i style="width:${cnt(0)/n*100}%;background:var(--mute)" title="No rating"></i>` : '') : '';
-  $('legend').innerHTML = RATINGS.map(r => `<div>${icon(r,true)}<b>${cnt(r.v)}</b>${r.label}</div>`).join('');
+  $('legend').innerHTML = RATINGS.map(r => `<div><button type="button" data-v="${r.v}" aria-label="${r.label}, ${cnt(r.v)}, open"${cnt(r.v) ? '' : ' disabled'}>${icon(r,true)}<b>${cnt(r.v)}</b>${r.label}</button></div>`).join('');
+  counted = yb;
   const ls = yb.filter(b => fmtOf(b) === 'listen').length;
   $('fmtline').innerHTML = `<span>${FMT.listen.svg}${ls} listened</span><span>${FMT.read.svg}${n - ls} read</span>`;
   el.hidden = false;
@@ -487,7 +501,7 @@ function cover(b){
 // the books the grid shows, in its order
 function shownBooks(){
   const q = query.trim().toLowerCase();
-  return books.filter(b => (!filter || b.rating === filter) && (!q || (b.title+' '+b.author+' '+(b.narrator||'')).toLowerCase().includes(q)));
+  return books.filter(b => inYear(b, picked.grid) && (!filter || b.rating === filter) && (!q || (b.title+' '+b.author+' '+(b.narrator||'')).toLowerCase().includes(q)));
 }
 function render(){
   const list = $('list');
@@ -527,15 +541,16 @@ function render(){
 // ---- memory sphere ----
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sph = {ax:-0.3, ay:0, vx:0, vy:0, items:[], drag:null, raf:0, R:120, S:70};
-const SPIN = still ? 0 : 0.004, SPHERE_MAX = 150; // more covers than this overlap too much to tap
+const SPIN = still ? 0 : 0.004, SPHERE_MAX = 100; // more covers than this overlap too much to tap
 function buildSphere(){
-  const all = books.filter(done), rd = all.slice(0, SPHERE_MAX), st = $('stage'), n = rd.length, g = Math.PI * (3 - Math.sqrt(5));
+  const statYear = picked.sphere, all = books.filter(b => done(b) && inYear(b, statYear)), rd = all.slice(0, SPHERE_MAX), st = $('stage'), n = rd.length, g = Math.PI * (3 - Math.sqrt(5));
   st.innerHTML = rd.map(b => `<button class="orb" type="button" data-id="${esc(b.id)}" aria-label="${esc(b.title)}, open">${cover(b)}</button>`).join('');
-  sph.items = [...st.children].map((el, i) => {
+  sph.items = [...st.querySelectorAll('.orb')].map((el, i) => {
     const y = n === 1 ? 0 : 1 - 2 * (i + .5) / n, rr = Math.sqrt(1 - y * y), ph = i * g;
     return {el, x: Math.cos(ph) * rr, y, z: Math.sin(ph) * rr};
   });
-  $('hint').textContent = 'Swipe to spin it. Tap a book to open it.' + (all.length > n ? ` Showing your latest ${n}; Shelf has them all.` : '');
+  $('hint').textContent = 'Swipe to spin it. Tap a book to open it.' + (all.length > n ? ` Showing your latest ${n}${statYear ? ' from ' + statYear : ''}; Shelf can show them all.` : '');
+  if (!n){ st.innerHTML = '<p class="none">No finished books here yet.</p>'; $('hint').textContent = statYear ? `Nothing finished in ${statYear} yet. Pick another year above.` : ''; }
   sizeSphere(); place();
 }
 function sizeSphere(){
@@ -644,7 +659,7 @@ function openSheet(b, restore){
 }
 function closeSheet(){
   if (draft?.preview) URL.revokeObjectURL(draft.preview);
-  smenuOpen(false); draft = null; swipe.ids = null; $('sheet').hidden = true; document.body.style.overflow = ''; $('file').value = '';
+  smenuOpen(false); draft = null; swipe.ids = null; swipe.rating = 0; $('sheet').hidden = true; document.body.style.overflow = ''; $('file').value = '';
   if (!$('sphere').hidden) startSpin();
 }
 
@@ -734,10 +749,17 @@ $('finished').addEventListener('input', e => { if (!draft) return; draft.finishe
 $('finYear').addEventListener('click', e => { if (e.target.closest('button') && draft){ draft.finished = ''; drawFinYear(); } });
 $('current').addEventListener('change', e => { if (!draft) return; draft.current = e.target.checked; if (!draft.current && !draft.finished){ draft.finished = today(); $('finished').value = draft.finished; } drawFmt(); });
 $('fmt').addEventListener('click', e => { const b = e.target.closest('[data-fmt]'); if (!b || !draft) return; draft.format = b.dataset.fmt; drawFmt(); });
+// tapping a rating in the stats opens the books it counts, to swipe through
+$('legend').addEventListener('click', e => {
+  const v = +e.target.closest('button')?.dataset.v, list = counted.filter(b => b.rating === v);
+  if (!v || !list.length) return;
+  swipe.ids = list.map(b => b.id); swipe.rating = v;
+  openSheet(list[0]);
+});
 $('now').addEventListener('click', () => { const b = books.find(x => x.id === $('now').dataset.id); if (b) openSheet(b); });
 const ymenuOpen = open => { $('ymenu').hidden = !open; $('ybtn').setAttribute('aria-expanded', open); };
 $('ybtn').addEventListener('click', e => { e.stopPropagation(); ymenuOpen($('ymenu').hidden); });
-$('ymenu').addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (!b) return; statYear = +b.dataset.y; ymenuOpen(false); renderStats(); });
+$('ymenu').addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (!b) return; picked[view] = +b.dataset.y; try { localStorage.setItem(yearKey(view), picked[view]); } catch {} ymenuOpen(false); render(); });
 document.addEventListener('click', e => { if (!$('ymenu').hidden && !e.target.closest('.ywrap')) ymenuOpen(false); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ymenu').hidden) ymenuOpen(false); });
 $('file').addEventListener('change', e => {
@@ -775,7 +797,8 @@ addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('smenu
 
 // ---- swipe between books ----
 // ids: the order being swiped through, fixed while the window is open so saving or reloading doesn't reshuffle it
-const swipe = {ids: null, from: null, drag: null, busy: false, ended: 0, next: null};
+// rating: set when the window was opened from a rating in the stats
+const swipe = {ids: null, rating: 0, from: null, drag: null, busy: false, ended: 0, next: null};
 const pages = [$('pBook'), $('pDet')], panel = $('sheet').querySelector('.panel');
 const edits = d => JSON.stringify([d.title.trim(), d.author.trim(), d.rating, d.format, d.narrator.trim(), d.current, d.finished, d.notes.trim(), !!d.file]);
 function startSwiping(b){
@@ -784,6 +807,10 @@ function startSwiping(b){
   if (!swipe.ids){
     const list = view === 'sphere' ? books : shownBooks();
     swipe.ids = (list.some(x => x.id === b.id) ? list : books).map(x => x.id);
+  }
+  if (swipe.rating){
+    const r = byV(swipe.rating), ids = swipe.ids.filter(id => books.some(x => x.id === id)), at = `${ids.indexOf(b.id) + 1} of ${ids.length}`;
+    $('sheetTitle').innerHTML = `${icon(r, true)}<span aria-label="${r.label}, ${at}">${at}</span>`;
   }
   swipe.from = edits(draft);
   for (const step of [1, -1]){ const n = neighbor(step); if (n?.coverId) new Image().src = coverUrl(n.coverId); }
@@ -967,7 +994,7 @@ function grDate(s){
   return t.getMonth() === m - 1 && t.getDate() === +d ? `${y}-${pad(m)}-${pad(d)}` : '';
 }
 const grText = h => new DOMParser().parseFromString(h.replace(/<br\s*\/?>|<\/p>/gi, '\n'), 'text/html').body.textContent.trim();
-const grStars = n => n >= 5 ? 4 : n >= 3 ? 3 : n >= 1 ? 1 : 0;
+const grStars = n => n >= 5 ? 4 : n >= 3 ? 3 : n >= 1 ? n : 0;
 const squash = s => String(s || '').normalize('NFKD').toLowerCase().replace(/&/g, 'and').replace(/[^\p{L}\p{N}]/gu, '');
 const cleanTitle = t => t.replace(/\s*\([^()]*#[^()]*\)\s*$/, '').replace(/\s+/g, ' ').trim() || t; // drops "(Series, #1)"
 const names = s => String(s || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 1 && w !== 'and');
@@ -1038,7 +1065,7 @@ function drawPlan(){
   $('impPlan').innerHTML = `
     <section><h3>${many(add.length, 'new book')}</h3>
     ${add.length ? `<details><summary>Look through them</summary><div class="names">${add.map((g, i) => `<label class="tog"><input type="checkbox" data-add="${i}" checked><span>${esc(g.title)}<small>${esc(g.author)}${g.current ? ' · reading now' : g.finished ? ' · ' + esc(fmtDate(g.finished)) : ''}</small></span></label>`).join('')}</div></details>
-    <div class="stars">${star(1, '1 or 2 stars')}${star(3, '3 or 4 stars')}${star(4, '5 stars')}</div>` : ''}</section>
+    <div class="stars">${star(1, '1 star')}${star(2, '2 stars')}${star(3, '3 or 4 stars')}${star(4, '5 stars')}</div>` : ''}</section>
     ${have.length ? `<section><h3>${have.length} already in your log</h3><p>These won't be added twice, and nothing you entered will change.</p>
     ${fills.length ? `<label class="tog"><input type="checkbox" id="impFill" checked><span>Fill in missing ratings, dates and notes on ${fills.length} of them</span></label>` : ''}
     <details><summary>See which ones</summary><div class="names">${have.map(h => `<div>${esc(h.book.title)}<small>${esc(h.book.author)}</small></div>`).join('')}</div></details></section>` : ''}
@@ -1347,6 +1374,7 @@ async function boot(){
   returned = true;
   uid = data.session.user.id; db = dbApi; assets = assetsApi; listeners = [];
   $('gate').hidden = true; $('foot').hidden = false; loadPrefs(data.session.user);
+  for (const v in picked){ picked[v] = 0; try { picked[v] = +localStorage.getItem(yearKey(v)) || 0; } catch {} }
   if (draft) drawPick();
   clearTimeout(slow);
   slow = setTimeout(() => { if (!loaded) setStatus('Your books are taking a while to load. Check your connection, then reload the page.'); }, 10000);
