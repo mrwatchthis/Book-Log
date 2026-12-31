@@ -139,7 +139,7 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
 /* iPhones size a native-looking date box wider than its column, so drop the native look */
 .in[type=date]{-webkit-appearance:none;appearance:none;max-width:100%}
 .in[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
-.rates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 22px}
+.rates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0 22px}
 .rate{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0 8px;border-radius:14px;border:1px solid transparent;font-size:13px;color:var(--mute)}
 .rate svg{width:52px;height:52px;transition:transform .15s}
 .rate[aria-pressed=true]{background:var(--card);border-color:var(--line);color:var(--ink)}
@@ -169,7 +169,7 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
 .big strong{display:block;color:var(--ink);font-family:"Young Serif",Georgia,serif;font-weight:400;font-size:48px;line-height:1.05}
 .sbar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line);gap:2px}
 .sbar i{display:block;height:100%}
-.legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px;text-align:center;font-size:13px;color:var(--mute)}
+.legend{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px;text-align:center;font-size:13px;color:var(--mute)}
 .legend div{display:flex;flex-direction:column;align-items:center;gap:2px}
 .legend svg{width:30px;height:30px}
 .legend b{color:var(--ink);font-size:17px}
@@ -424,11 +424,13 @@ try { const t = JSON.parse(localStorage.getItem('booklog.prefs'))?.theme; if (t)
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-// Rating icons: outline until chosen, then filled in their own colour. Saved as v; 2 was a retired rating, don't reuse it
+// Rating icons: outline until chosen, then filled in their own colour. Saved as v
 const thumb = '<path class="s" d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H8V10l3.9-7.9A3.13 3.13 0 0 1 15 5.88Z"/><rect class="s" x="2.5" y="10" width="5.5" height="12" rx="1.6"/>';
 const RATINGS = [
   {v:1, key:'tomb', label:'Dead to me', c:'var(--tomb)', vb:'0 0 24 24',
    svg:'<path class="s" d="M5.5 21V9.5a6.5 6.5 0 0 1 13 0V21Z"/><path class="x" d="M12 8v7M9.3 10.5h5.4"/><path d="M3 21.5h18"/>'},
+  {v:2, key:'down', label:'Not for me', c:'var(--down)', vb:'0 0 24 24',
+   svg:'<g transform="rotate(180 12 12)">'+thumb+'</g>'},
   {v:3, key:'up', label:'Liked it', c:'var(--up)', vb:'0 0 24 24', svg:thumb},
   {v:4, key:'two', label:'Loved it', c:'var(--two)', vb:'0 0 34 24',
    svg:'<g transform="translate(0 3) scale(.86)">'+thumb.replace(/class="s"/g,'class="s bk"')+'</g><g transform="translate(10.5 0) scale(.96)">'+thumb.replace(/class="s"/g,'class="s bk"')+'</g>'}
@@ -967,7 +969,7 @@ function grDate(s){
   return t.getMonth() === m - 1 && t.getDate() === +d ? `${y}-${pad(m)}-${pad(d)}` : '';
 }
 const grText = h => new DOMParser().parseFromString(h.replace(/<br\s*\/?>|<\/p>/gi, '\n'), 'text/html').body.textContent.trim();
-const grStars = n => n >= 5 ? 4 : n >= 3 ? 3 : n >= 1 ? 1 : 0;
+const grStars = n => n >= 5 ? 4 : n >= 3 ? 3 : n >= 1 ? n : 0;
 const squash = s => String(s || '').normalize('NFKD').toLowerCase().replace(/&/g, 'and').replace(/[^\p{L}\p{N}]/gu, '');
 const cleanTitle = t => t.replace(/\s*\([^()]*#[^()]*\)\s*$/, '').replace(/\s+/g, ' ').trim() || t; // drops "(Series, #1)"
 const names = s => String(s || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 1 && w !== 'and');
@@ -1038,7 +1040,7 @@ function drawPlan(){
   $('impPlan').innerHTML = `
     <section><h3>${many(add.length, 'new book')}</h3>
     ${add.length ? `<details><summary>Look through them</summary><div class="names">${add.map((g, i) => `<label class="tog"><input type="checkbox" data-add="${i}" checked><span>${esc(g.title)}<small>${esc(g.author)}${g.current ? ' · reading now' : g.finished ? ' · ' + esc(fmtDate(g.finished)) : ''}</small></span></label>`).join('')}</div></details>
-    <div class="stars">${star(1, '1 or 2 stars')}${star(3, '3 or 4 stars')}${star(4, '5 stars')}</div>` : ''}</section>
+    <div class="stars">${star(1, '1 star')}${star(2, '2 stars')}${star(3, '3 or 4 stars')}${star(4, '5 stars')}</div>` : ''}</section>
     ${have.length ? `<section><h3>${have.length} already in your log</h3><p>These won't be added twice, and nothing you entered will change.</p>
     ${fills.length ? `<label class="tog"><input type="checkbox" id="impFill" checked><span>Fill in missing ratings, dates and notes on ${fills.length} of them</span></label>` : ''}
     <details><summary>See which ones</summary><div class="names">${have.map(h => `<div>${esc(h.book.title)}<small>${esc(h.book.author)}</small></div>`).join('')}</div></details></section>` : ''}
