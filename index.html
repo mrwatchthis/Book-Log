@@ -174,6 +174,10 @@ label.f{display:block;font-size:14px;color:var(--mute);margin:0 0 6px}
 .legend div{display:flex;flex-direction:column;align-items:center;gap:2px}
 .legend svg{width:30px;height:30px}
 .legend b{color:var(--ink);font-size:17px}
+.legend button{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;padding:6px 0;border-radius:12px;font-size:inherit;color:inherit}
+.legend button:active{background:var(--line)}
+.legend button:disabled{opacity:.5}
+#sheetTitle svg{width:24px;height:24px;vertical-align:-5px;margin-right:6px}
 .fmtline{display:flex;justify-content:center;gap:16px;margin-top:10px;font-size:14px;color:var(--mute)}
 .fmtline span{display:flex;align-items:center;gap:5px}.fmtline svg{width:16px;height:16px}
 .fb{position:absolute;left:6px;top:6px;width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--bg) 85%,transparent);display:grid;place-items:center;color:var(--ink)}
@@ -466,6 +470,7 @@ function renderNow(){
   el.dataset.id = c.id;
   el.innerHTML = `<div class="th">${cover(c)}</div><div><small>${f.svg}${f.now}</small><b>${esc(c.title)}</b><span>${esc(c.author)}${c.narrator ? ' · read by ' + esc(c.narrator) : ''}</span></div>`;
 }
+let counted = []; // the books behind the numbers in the stats, for tapping a rating
 function renderStats(){
   const el = $('stats'), fin = books.filter(b => done(b) && /^\d{4}/.test(b.finished || ''));
   const years = [...new Set(fin.map(b => +b.finished.slice(0,4)).concat(new Date().getFullYear()))].sort((a,b) => a-b);
@@ -476,7 +481,8 @@ function renderStats(){
   $('yCount').textContent = n; $('yWord').textContent = (n === 1 ? 'book finished' : 'books finished') + (statYear ? ' in ' + statYear : ' in all');
   const cnt = v => yb.filter(b => (b.rating||0) === v).length;
   $('sbar').innerHTML = n ? RATINGS.map(r => cnt(r.v) ? `<i style="width:${cnt(r.v)/n*100}%;background:${r.c}" title="${r.label}"></i>` : '').join('') + (cnt(0) ? `<i style="width:${cnt(0)/n*100}%;background:var(--mute)" title="No rating"></i>` : '') : '';
-  $('legend').innerHTML = RATINGS.map(r => `<div>${icon(r,true)}<b>${cnt(r.v)}</b>${r.label}</div>`).join('');
+  $('legend').innerHTML = RATINGS.map(r => `<div><button type="button" data-v="${r.v}" aria-label="${r.label}, ${cnt(r.v)}, open"${cnt(r.v) ? '' : ' disabled'}>${icon(r,true)}<b>${cnt(r.v)}</b>${r.label}</button></div>`).join('');
+  counted = yb;
   const ls = yb.filter(b => fmtOf(b) === 'listen').length;
   $('fmtline').innerHTML = `<span>${FMT.listen.svg}${ls} listened</span><span>${FMT.read.svg}${n - ls} read</span>`;
   el.hidden = false;
@@ -650,7 +656,7 @@ function openSheet(b, restore){
 }
 function closeSheet(){
   if (draft?.preview) URL.revokeObjectURL(draft.preview);
-  smenuOpen(false); draft = null; swipe.ids = null; $('sheet').hidden = true; document.body.style.overflow = ''; $('file').value = '';
+  smenuOpen(false); draft = null; swipe.ids = null; swipe.rating = 0; $('sheet').hidden = true; document.body.style.overflow = ''; $('file').value = '';
   if (!$('sphere').hidden) startSpin();
 }
 
@@ -740,6 +746,13 @@ $('finished').addEventListener('input', e => { if (!draft) return; draft.finishe
 $('finYear').addEventListener('click', e => { if (e.target.closest('button') && draft){ draft.finished = ''; drawFinYear(); } });
 $('current').addEventListener('change', e => { if (!draft) return; draft.current = e.target.checked; if (!draft.current && !draft.finished){ draft.finished = today(); $('finished').value = draft.finished; } drawFmt(); });
 $('fmt').addEventListener('click', e => { const b = e.target.closest('[data-fmt]'); if (!b || !draft) return; draft.format = b.dataset.fmt; drawFmt(); });
+// tapping a rating in the stats opens the books it counts, to swipe through
+$('legend').addEventListener('click', e => {
+  const v = +e.target.closest('button')?.dataset.v, list = counted.filter(b => b.rating === v);
+  if (!v || !list.length) return;
+  swipe.ids = list.map(b => b.id); swipe.rating = v;
+  openSheet(list[0]);
+});
 $('now').addEventListener('click', () => { const b = books.find(x => x.id === $('now').dataset.id); if (b) openSheet(b); });
 const ymenuOpen = open => { $('ymenu').hidden = !open; $('ybtn').setAttribute('aria-expanded', open); };
 $('ybtn').addEventListener('click', e => { e.stopPropagation(); ymenuOpen($('ymenu').hidden); });
@@ -781,7 +794,8 @@ addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('smenu
 
 // ---- swipe between books ----
 // ids: the order being swiped through, fixed while the window is open so saving or reloading doesn't reshuffle it
-const swipe = {ids: null, from: null, drag: null, busy: false, ended: 0, next: null};
+// rating: set when the window was opened from a rating in the stats
+const swipe = {ids: null, rating: 0, from: null, drag: null, busy: false, ended: 0, next: null};
 const pages = [$('pBook'), $('pDet')], panel = $('sheet').querySelector('.panel');
 const edits = d => JSON.stringify([d.title.trim(), d.author.trim(), d.rating, d.format, d.narrator.trim(), d.current, d.finished, d.notes.trim(), !!d.file]);
 function startSwiping(b){
@@ -790,6 +804,10 @@ function startSwiping(b){
   if (!swipe.ids){
     const list = view === 'sphere' ? books : shownBooks();
     swipe.ids = (list.some(x => x.id === b.id) ? list : books).map(x => x.id);
+  }
+  if (swipe.rating){
+    const r = byV(swipe.rating), ids = swipe.ids.filter(id => books.some(x => x.id === id)), at = `${ids.indexOf(b.id) + 1} of ${ids.length}`;
+    $('sheetTitle').innerHTML = `${icon(r, true)}<span aria-label="${r.label}, ${at}">${at}</span>`;
   }
   swipe.from = edits(draft);
   for (const step of [1, -1]){ const n = neighbor(step); if (n?.coverId) new Image().src = coverUrl(n.coverId); }
