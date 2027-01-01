@@ -1,0 +1,5 @@
+-- 2027 Bingo database (Supabase project bingo-2027). Already applied; kept here for reference.
+-- Cards: one per signed-in person. You see cards in your own game only; only the owner changes theirs.
+-- Locking checks the 10/9/5 mix, the time+difficulty ratings, hard squares spread one per row and column,
+-- and no open challenges. After lock only the name and stamps change.
+-- Full migrations: bingo_cards, bingo_game_codes, bingo_levels_lock_challenges, bingo_ratings_layout.
