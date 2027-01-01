@@ -110,6 +110,12 @@ label{display:block;font-size:13px;margin:0 0 4px;opacity:.92}
 .mini i{aspect-ratio:1;border-radius:2px;background:var(--line)}
 .mini i.on{background:var(--let)}.mini i.win{background:var(--win)}.mini i.near{box-shadow:inset 0 0 0 2px var(--near)}
 .pname{font-weight:700;font-size:17px;line-height:1.2}
+.feed{display:grid;gap:8px;margin:0 0 14px}
+.ev{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--card);color:var(--ink);border-radius:14px;padding:10px 12px}
+.ev small{display:block;color:var(--soft);font-size:13px}
+.cheer{min-height:44px;min-width:44px;border-radius:22px;border:2px solid var(--let);background:transparent;color:var(--let);font-weight:700;padding:0 12px}
+.cheer[aria-pressed=true]{background:var(--let);color:#fff}
+.cheer:disabled{border-color:var(--line);color:var(--soft);cursor:default}
 .ppts{text-align:right;font-weight:900;font-size:24px;line-height:1;color:var(--let)}
 .ppts small{display:block;font-size:12px;font-weight:500;color:var(--soft)}
 .prof{background:var(--card);color:var(--ink);border-radius:20px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
@@ -214,7 +220,10 @@ label{display:block;font-size:13px;margin:0 0 4px;opacity:.92}
 
   <div id="vAll" hidden>
     <div class="panel" style="margin:0 0 12px"><b>Your game code</b><span class="code" id="codeShow"></span><span>Send this code to friends so they can join your game.</span><div class="row"><button class="btn" id="copyCode" type="button">Copy code</button></div></div>
-    <h2>Who's closest</h2>
+    <div class="panel" style="margin:0 0 12px" id="notifPanel"><b>Pings</b><span id="notifText">Get a ping on this phone when someone in your game finishes a square.</span><div class="row"><button class="btn" id="notifBtn" type="button">Turn on pings</button></div><p class="hint" id="notifHint"></p></div>
+    <h2>Recently completed</h2>
+    <div class="feed" id="feed"></div>
+    <h2>Leaderboard</h2>
     <div class="board" id="board"></div>
     <p class="note">Tap a name to see their points, stickers and card. Rows, columns, diagonals and the four corners each count as a bingo, both diagonals make an X bingo, and finishing all 24 squares is a Blackout. Ranked by total points, then by bingos.</p>
   </div>
@@ -224,7 +233,7 @@ label{display:block;font-size:13px;margin:0 0 4px;opacity:.92}
       <h2 id="pfName"></h2>
       <div class="prow">
         <div class="cmini" id="pfCard" aria-label="Their card, finished squares filled in"></div>
-        <div><div class="bigpts"><b id="pfPts">0</b><span>points</span></div><p class="pstat" id="pfStat"></p></div>
+        <div><div class="bigpts"><b id="pfPts">0</b><span>points</span></div><p class="pstat" id="pfStat"></p><p class="pstat" id="pfStreak"></p></div>
       </div>
       <div class="badges" id="pfBadges"></div>
     </div>
@@ -261,6 +270,12 @@ label{display:block;font-size:13px;margin:0 0 4px;opacity:.92}
     <h3>Badges</h3>
     <p>There are 15 badges, each worth 5 points. Every one comes from your own card, so nobody has to race anyone for them.</p>
     <ul id="badgeRules"></ul>
+    <h3>Pings and cheers</h3>
+    <ul>
+      <li>When someone finishes a square, everyone else in the game gets a ping. Turn pings on or off for yourself on the Everyone tab.</li>
+      <li>On iPhone, pings work once 2027 Bingo is on your Home Screen and opened from there.</li>
+      <li>Finished squares show under Recently completed, where you can cheer them.</li>
+    </ul>
     <h3>Winning</h3>
     <ul>
       <li>Each row, column, diagonal and the four corners is a bingo, up to 13.</li>
@@ -332,6 +347,7 @@ for (let c = 0; c < 5; c++) LINES.push([0,1,2,3,4].map(r => r*5+c));
 LINES.push([0,6,12,18,24], [4,8,12,16,20], [0,4,20,24]); // 5 rows, 5 columns, 2 diagonals, four corners = 13 bingos max
 const ORDER = [...Array(25).keys()].filter(i => i !== 12);
 
+let events = [], cheers = [];
 let sb = null, uid = null, firstName = "", cards = [], chals = [], mine = null, viewing = null, sel = -1, view = "card";
 
 const blank = code => ({user_id: uid, name: firstName, squares: Array(25).fill(""), levels: Array(25).fill(""), ratings: Array(25).fill(""), marks: {}, locked: false, game_code: code});
@@ -342,7 +358,7 @@ function norm(r){
     levels: Array.from({length: 25}, (_, i) => MIX[lv[i]] ? lv[i] : ""),
     ratings: Array.from({length: 25}, (_, i) => typeof rt[i] === "string" && /^[123 ][123 ]$/.test(rt[i]) ? rt[i] : ""),
     marks: r.marks && typeof r.marks === "object" && !Array.isArray(r.marks) ? {...r.marks} : {},
-    locked: !!r.locked};
+    locked: !!r.locked, notify: r.notify !== false};
 }
 const isOn = (c, i) => i === 12 || (c.locked && !!c.marks[i] && !!c.squares[i].trim());
 function score(c){
@@ -384,6 +400,14 @@ function score(c){
   };
   let pts = doneIdx.reduce((a, i) => a + (PTS[c.levels[i]] || 0), 0) + bingos * PTS.bingo + (x ? PTS.x : 0) + (done === 24 ? PTS.blackout : 0);
   return {done, blackout: done === 24, x, got, pts, firstBingo, bingos, away, win: new Set(LINES.filter((l, k) => miss[k] === 0).flat()), near: new Set(nearIdx >= 0 ? LINES[nearIdx] : [])};
+}
+function streak(c){
+  const have = new Set(ORDER.filter(i => isOn(c, i)).map(i => String(c.marks[i]).slice(0, 7)));
+  const d = new Date(); let y = d.getFullYear(), m = d.getMonth() + 1;
+  const key = () => y + "-" + String(m).padStart(2, "0"), back = () => { m--; if (!m){ m = 12; y--; } };
+  if (!have.has(key())) back(); // this month still has time
+  let n = 0; while (have.has(key())){ n++; back(); }
+  return n;
 }
 function full(c){
   const s = score(c);
@@ -504,6 +528,7 @@ grid.addEventListener("click", e => {
   if (!c.locked) return pick(i);
   if (!txt) return;
   if (c.marks[i]) delete c.marks[i]; else c.marks[i] = today();
+  queueNotify(i, !c.marks[i]);
   drawCard(); detail(c.marks[i] ? "Done " + fmt(c.marks[i]) : "Stamp taken off", txt + (lv ? " (" + NAMES[lv] + ")" : "")); save();
 });
 function showOther(c, i){
@@ -641,6 +666,8 @@ function drawProfile(){
   const g = $("pfCard"); g.textContent = "";
   for (let i = 0; i < 25; i++){ const d = document.createElement("i"); if (isOn(c, i)) d.className = "on"; if (s.win.has(i)) d.className = "win"; else if (c.locked && s.near.has(i)) d.classList.add("near"); if (i === 12) d.textContent = "★"; g.append(d); }
   drawBadges(c, s, $("pfBadges"));
+  const st = c.locked ? streak(c) : 0;
+  $("pfStreak").textContent = !c.locked ? "" : st ? "🔥 " + st + "-month streak" : "No monthly streak right now.";
   $("pfFull").onclick = () => openCard(c);
 }
 $("pfBack").onclick = () => $("tAll").onclick();
@@ -648,7 +675,7 @@ function show(which){
   view = which;
   $("vCard").hidden = which !== "card"; $("vAll").hidden = which !== "all"; $("vRules").hidden = which !== "rules"; $("vProf").hidden = which !== "prof";
   $("tMine").setAttribute("aria-selected", which === "card" && !!own()); $("tAll").setAttribute("aria-selected", which === "all"); $("tRules").setAttribute("aria-selected", which === "rules");
-  if (which === "all") drawBoard(); if (which === "card") drawCard(); if (which === "prof") drawProfile();
+  if (which === "all"){ drawBoard(); drawFeed(); drawNotif(); } if (which === "card") drawCard(); if (which === "prof") drawProfile();
 }
 function intro(){
   if (!mine.locked) detail("Write your card", "Tap a square, type a resolution and pick easy, medium or hard. Lock your card when the mix is right to start stamping. The Rules tab says what counts as each.");
@@ -658,6 +685,88 @@ $("tMine").onclick = () => { viewing = mine; if (!mine.locked && sel < 0) sel = 
 $("tAll").onclick = () => { show("all"); load(); };
 $("tRules").onclick = () => show("rules");
 $("back").onclick = () => $("tAll").onclick();
+
+// ---- pings ----
+const VAPID = "BNet2pKfguFRhmJ4u8JLqb9KBsKU5KRuSBF-RBneMQytaAdPN4r25Bofguedx8M01wPwta2boz4j6IhsYU_uXqU";
+let pending = new Map();
+function queueNotify(i, undo){ pending.set(i, undo); }
+function sendNotify(){
+  const list = [...pending]; pending = new Map();
+  for (const [square, undo] of list) sb.functions.invoke("notify", {body: {square, undo}}).catch(() => {});
+}
+const canPush = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+let swReg = null;
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(r => { swReg = r; drawNotif(); }).catch(() => {});
+const b64 = s => { const p = "=".repeat((4 - s.length % 4) % 4), raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(raw, ch => ch.charCodeAt(0)); };
+async function deviceSub(){ try { return swReg ? await swReg.pushManager.getSubscription() : null; } catch { return null; } }
+async function drawNotif(){
+  if (!mine) return;
+  const btn = $("notifBtn"), txt = $("notifText"), hint = $("notifHint");
+  const standalone = window.matchMedia?.("(display-mode: standalone)")?.matches || navigator.standalone;
+  if (!canPush){
+    btn.hidden = true;
+    txt.textContent = "Pings can't turn on in this browser.";
+    hint.textContent = /iPhone|iPad/.test(navigator.userAgent) && !standalone ? "On iPhone, add 2027 Bingo to your Home Screen first (Share, then Add to Home Screen), open it from there and turn pings on." : "You can still see what everyone finishes in the list below.";
+    return;
+  }
+  const sub = await deviceSub(), on = mine.notify && !!sub && Notification.permission === "granted";
+  btn.hidden = false;
+  btn.textContent = on ? "Turn off pings" : "Turn on pings";
+  txt.textContent = on ? "Pings are on for this phone. You'll hear when someone in your game finishes a square." : "Get a ping on this phone when someone in your game finishes a square.";
+  hint.textContent = Notification.permission === "denied" ? "Notifications are blocked for 2027 Bingo in this phone's settings. Allow them there, then try again." : "";
+}
+$("notifBtn").addEventListener("click", async () => {
+  const btn = $("notifBtn"); btn.disabled = true;
+  try {
+    const sub = await deviceSub();
+    const on = mine.notify && !!sub && Notification.permission === "granted";
+    if (on){
+      await sb.from("push_subs").delete().eq("endpoint", sub.endpoint);
+      try { await sub.unsubscribe(); } catch {}
+      mine.notify = false; await sb.from("bingo_cards").update({notify: false}).eq("user_id", uid);
+    } else {
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted"){ $("notifHint").textContent = "Pings stay off because notifications weren't allowed."; btn.disabled = false; return; }
+      swReg = swReg || await navigator.serviceWorker.ready;
+      const s2 = sub || await swReg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64(VAPID)});
+      const j = s2.toJSON();
+      const {error} = await sb.from("push_subs").upsert({endpoint: j.endpoint, user_id: uid, p256dh: j.keys.p256dh, auth: j.keys.auth, created: Date.now()});
+      if (error) throw error;
+      mine.notify = true; await sb.from("bingo_cards").update({notify: true}).eq("user_id", uid);
+    }
+  } catch { $("notifHint").textContent = "That didn't work. Check your connection and try again."; }
+  btn.disabled = false; drawNotif();
+});
+
+// ---- recently completed ----
+function drawFeed(){
+  const box = $("feed"); box.textContent = "";
+  const names = new Map(cards.map(c => [c.user_id, label(c)]));
+  const list = events.slice(0, 15);
+  if (!list.length){ const p = document.createElement("p"); p.className = "hint"; p.textContent = "Nothing finished yet. The first square anyone finishes shows up here."; box.append(p); return; }
+  for (const e of list){
+    const row = document.createElement("div"); row.className = "ev";
+    const t = document.createElement("div");
+    const who = names.get(e.user_id) || e.name || "Someone", lv = NAMES[e.level] ? NAMES[e.level].toLowerCase() : "";
+    t.textContent = (e.user_id === uid ? "You" : who) + " finished " + (lv ? (lv === "easy" ? "an " : "a ") + lv + " square" : "a square");
+    const sm = document.createElement("small"); const mine2 = cheers.filter(x => x.event_id === e.id);
+    sm.textContent = new Date(e.created).toLocaleDateString(undefined, {month: "short", day: "numeric"}) + (mine2.length ? " · " + mine2.map(x => x.by_name || "Someone").join(", ") + " cheered" : "");
+    t.append(sm);
+    const b = document.createElement("button"); b.type = "button"; b.className = "cheer";
+    const did = mine2.some(x => x.by_user === uid);
+    b.textContent = "👏 " + (mine2.length || ""); b.setAttribute("aria-pressed", did);
+    b.setAttribute("aria-label", e.user_id === uid ? mine2.length + " cheers" : did ? "Take back your cheer" : "Cheer " + who);
+    if (e.user_id === uid) b.disabled = true;
+    else b.onclick = async () => {
+      b.disabled = true;
+      const {error} = did ? await sb.from("bingo_cheers").delete().eq("event_id", e.id).eq("by_user", uid)
+        : await sb.from("bingo_cheers").insert({event_id: e.id, by_name: (mine.name.trim() || firstName).slice(0, 30), created: Date.now()});
+      if (error) setStatus("That cheer didn't save. Check your connection and try again.");
+      await load();
+    };
+    row.append(t, b); box.append(row);
+  }
+}
 
 // ---- data ----
 const setStatus = m => $("status").textContent = m;
@@ -671,14 +780,18 @@ async function push(){
   if (!mine.locked){ row.squares = mine.squares; row.levels = mine.levels; row.ratings = mine.ratings; }
   const {error} = await sb.from("bingo_cards").upsert(row);
   busy = false;
+  if (!error) sendNotify();
   setStatus(error ? "Your last change didn't save. Check your connection; it will try again on your next change." : "Saved.");
   if (again){ again = false; push(); }
 }
 async function load(){
-  const [{data, error}, ch] = await Promise.all([
-    sb.from("bingo_cards").select("user_id,game_code,name,squares,levels,ratings,marks,locked"),
-    sb.from("bingo_challenges").select("id,card_user,square,by_user,by_name,note")
+  const [{data, error}, ch, ev, cz] = await Promise.all([
+    sb.from("bingo_cards").select("user_id,game_code,name,squares,levels,ratings,marks,locked,notify"),
+    sb.from("bingo_challenges").select("id,card_user,square,by_user,by_name,note"),
+    sb.from("bingo_events").select("id,user_id,name,square,level,created").order("created", {ascending: false}).limit(30),
+    sb.from("bingo_cheers").select("event_id,by_user,by_name")
   ]);
+  events = ev.data || []; cheers = cz.data || [];
   if (error){ setStatus("The cards didn't load. Check your connection, then reload."); return false; }
   chals = ch.data || [];
   const rows = (data || []).map(norm);
@@ -688,7 +801,7 @@ async function load(){
   cards = rows.filter(r => r.user_id !== uid && r.game_code === mine.game_code); cards.push(mine);
   $("codeShow").textContent = mine.game_code;
   if (!viewing || viewing.user_id === uid) viewing = mine; else viewing = cards.find(c => c.user_id === viewing.user_id) || mine;
-  if (view === "all") drawBoard(); else if (view === "card") drawCard(); else if (view === "prof") drawProfile();
+  if (view === "all"){ drawBoard(); drawFeed(); drawNotif(); } else if (view === "card") drawCard(); else if (view === "prof") drawProfile();
   return true;
 }
 
@@ -767,7 +880,7 @@ async function boot(){
 }
 async function signOut(){
   try { await sb.auth.signOut(); } catch {}
-  uid = null; cards = []; chals = []; mine = null; seenGot = null; viewing = null; sel = -1; view = "card"; gate();
+  uid = null; cards = []; chals = []; events = []; cheers = []; mine = null; seenGot = null; viewing = null; sel = -1; view = "card"; gate();
 }
 $("signout").addEventListener("click", signOut);
 $("signout2").addEventListener("click", signOut);
