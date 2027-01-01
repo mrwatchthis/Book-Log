@@ -64,6 +64,7 @@ button{font:inherit;cursor:pointer}
 .writing .sq:not(.free){border-style:dashed}
 .banner{margin:12px 0 0;min-height:1.5em;font-weight:900;font-size:22px;text-align:center}
 .banner.hit{color:var(--win)}
+.card.black{box-shadow:0 0 0 5px var(--win),0 10px 30px rgba(0,0,0,.25)}
 .keys{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin:8px 0 0}
 .keys i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;border:3px solid}
 .panel{margin:10px 0 0;background:var(--band);border-radius:14px;padding:12px 14px}
@@ -186,7 +187,7 @@ label{display:block;font-size:13px;margin:0 0 4px;opacity:.92}
     <div class="panel" style="margin:0 0 12px"><b>Your game code</b><span class="code" id="codeShow"></span><span>Send this code to friends so they can join your game.</span><div class="row"><button class="btn" id="copyCode" type="button">Copy code</button></div></div>
     <h2>Who's closest</h2>
     <div class="board" id="board"></div>
-    <p class="note">Rows, columns, diagonals and the four corners each count as a bingo. Ranked by bingos, then by how few squares each person needs for the next one. Tap a name to see their card.</p>
+    <p class="note">Rows, columns, diagonals and the four corners each count as a bingo, both diagonals make an X bingo, and finishing all 24 squares is a Blackout. Blackouts rank first, then X bingos, then bingos, then by how few squares each person needs for the next one. Tap a name to see their card.</p>
   </div>
 
   <div id="vRules" class="rules" hidden>
@@ -209,6 +210,13 @@ label{display:block;font-size:13px;margin:0 0 4px;opacity:.92}
       <li>A card locks only with all 24 squares written in the right mix. After that the squares and labels can't change.</li>
       <li>You don't pick where squares go. When you lock, the app places them so every row, column and diagonal gets at most one hard square, and medium squares are spread out too. That way no line is stacked with the tough ones.</li>
       <li>Stamping starts once your card is locked. Stamp a square only when it's really done.</li>
+    </ul>
+    <h3>Winning</h3>
+    <ul>
+      <li>Each row, column, diagonal and the four corners is a bingo, up to 13.</li>
+      <li>Finish both diagonals for an X bingo: 9 squares crossing through the free space. It's a special prize on top of the two diagonal bingos.</li>
+      <li>Finish all 24 squares (the free space counts) for a Blackout, the top prize.</li>
+      <li>The leaderboard ranks Blackouts first, then X bingos, then the number of bingos, then who's closest to their next one.</li>
     </ul>
   </div>
   <p class="note" id="status"></p>
@@ -252,7 +260,8 @@ function score(c){
   const open = miss.filter(m => m > 0);
   const away = open.length ? Math.min(...open) : 0;
   const nearIdx = open.length ? miss.indexOf(away) : -1;
-  return {done, bingos, away, win: new Set(LINES.filter((l, k) => miss[k] === 0).flat()), near: new Set(nearIdx >= 0 ? LINES[nearIdx] : [])};
+  const x = miss[10] === 0 && miss[11] === 0; // both diagonals
+  return {done, blackout: done === 24, x, bingos, away, win: new Set(LINES.filter((l, k) => miss[k] === 0).flat()), near: new Set(nearIdx >= 0 ? LINES[nearIdx] : [])};
 }
 function counts(c){
   const n = {e: 0, m: 0, h: 0, filled: 0, unlabeled: 0};
@@ -292,10 +301,11 @@ function drawCard(){
   });
   $("sDone").textContent = s.done; $("sLines").textContent = s.bingos;
   $("sAway").textContent = s.away || "★";
-  $("sAwayL").textContent = s.away === 1 ? "square from a bingo" : s.away ? "squares from a bingo" : "every line done";
+  $("sAwayL").textContent = s.blackout ? "Blackout" : s.away === 1 ? "square from a bingo" : s.away ? "squares from a bingo" : "every line done";
+  $("card").classList.toggle("black", c.locked && s.blackout);
   const bn = $("banner"); bn.classList.toggle("hit", s.bingos > 0);
   bn.textContent = !c.locked ? (mineNow ? "Write your card, then lock it to start stamping." : label(c) + " is still writing their card.")
-    : s.done === 24 ? "Blackout! All 13 bingos." : s.bingos > 1 ? "Bingo! " + s.bingos + " lines." : s.bingos ? "Bingo!" : s.away === 1 ? "One square from a bingo!" : "";
+    : s.blackout ? "BLACKOUT! Every square done." : s.x ? "X bingo!" + (s.bingos > 2 ? " Plus " + (s.bingos - 2) + " more." : "") : s.bingos > 1 ? "Bingo! " + s.bingos + " lines." : s.bingos ? "Bingo!" : s.away === 1 ? "One square from a bingo!" : "";
   $("cname").textContent = (mineNow ? (c.name.trim() ? c.name.trim() + " (you)" : "Your card") : label(c) + "'s card") + (c.locked ? "" : " · still writing");
   $("card").classList.toggle("writing", !c.locked);
   $("editor").hidden = !writing; $("backRow").hidden = mineNow;
@@ -446,7 +456,7 @@ function arrange(c){
 // ---- everyone ----
 function drawBoard(){
   const list = cards.map(c => ({c, s: score(c)}))
-    .sort((a, b) => (b.c.locked - a.c.locked) || b.s.bingos - a.s.bingos || a.s.away - b.s.away || b.s.done - a.s.done || label(a.c).localeCompare(label(b.c)));
+    .sort((a, b) => (b.c.locked - a.c.locked) || (b.s.blackout - a.s.blackout) || (b.s.x - a.s.x) || b.s.bingos - a.s.bingos || a.s.away - b.s.away || b.s.done - a.s.done || label(a.c).localeCompare(label(b.c)));
   const board = $("board"); board.textContent = "";
   list.forEach(({c, s}, k) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "player";
@@ -459,7 +469,7 @@ function drawBoard(){
     const l = document.createElement("span"); l.className = "pline" + (s.bingos && c.locked ? " hit" : "");
     const nch = chalsFor(c).length;
     l.textContent = !c.locked ? "Still writing · " + counts(c).filled + " of 24 written" + (nch ? " · " + nch + " challenged" : "")
-      : (s.bingos ? "Bingo" + (s.bingos > 1 ? " x" + s.bingos : "") + " · " : "") + (s.away ? s.away + (s.away === 1 ? " square" : " squares") + " from " + (s.bingos ? "the next" : "a bingo") : "every line done") + " · " + s.done + " of 24 done";
+      : s.blackout ? "★ Blackout · all 24 done · 13 bingos" : (s.x ? "X bingo · " : "") + (s.bingos ? "Bingo" + (s.bingos > 1 ? " x" + s.bingos : "") + " · " : "") + (s.away ? s.away + (s.away === 1 ? " square" : " squares") + " from " + (s.bingos ? "the next" : "a bingo") : "every line done") + " · " + s.done + " of 24 done";
     t.append(n, document.createElement("br"), l);
     b.append(r, m, t);
     b.onclick = () => { viewing = c; show("card"); detail(label(c) + "'s card", c.user_id === uid ? "This is your card." : c.locked ? "Tap a square to read it." : "Tap a square to read it. If a label looks off, you can challenge it until they lock their card."); };
