@@ -64,6 +64,13 @@ button{font:inherit;cursor:pointer}
 .writing .sq:not(.free){border-style:dashed}
 .banner{margin:12px 0 0;min-height:1.5em;font-weight:900;font-size:22px;text-align:center}
 .banner.hit{color:var(--win)}
+.pts{display:flex;align-items:baseline;gap:8px;margin:12px 0 4px}
+.pts b{font-size:30px;font-weight:900;line-height:1}
+.badges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.badge{border:0;border-radius:12px;background:var(--band);color:var(--head);padding:8px 4px;text-align:center;font:500 12px/1.2 Rubik,system-ui,sans-serif;min-height:64px;opacity:.45}
+.badge i{display:block;font-style:normal;font-size:22px;line-height:1.1;margin-bottom:3px}
+.badge.got{opacity:1;background:var(--win);color:#1d0b14;font-weight:700}
+.badge:focus-visible{outline:3px solid var(--win);outline-offset:2px}
 .card.black{box-shadow:0 0 0 5px var(--win),0 10px 30px rgba(0,0,0,.25)}
 .keys{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin:8px 0 0}
 .keys i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;border:3px solid}
@@ -152,6 +159,8 @@ label{display:block;font-size:13px;margin:0 0 4px;opacity:.92}
       <div class="grid" id="grid"></div>
     </div>
     <p class="banner" id="banner" aria-live="polite"></p>
+    <div class="pts"><b id="pts">0</b><span>points</span></div>
+    <div class="badges" id="badges"></div>
     <div class="keys"><span><i style="border-color:var(--near)"></i>closest line</span><span><i style="border-color:var(--win);background:var(--win)"></i>a bingo</span><span><b style="color:var(--e)">E</b> easy · <b style="color:var(--m)">M</b> medium · <b style="color:var(--h)">H</b> hard</span></div>
     <div class="row" id="backRow" hidden><button class="btn ghost" id="back" type="button">Back to everyone</button></div>
 
@@ -211,6 +220,14 @@ label{display:block;font-size:13px;margin:0 0 4px;opacity:.92}
       <li>You don't pick where squares go. When you lock, the app places them so every row, column and diagonal gets at most one hard square, and medium squares are spread out too. That way no line is stacked with the tough ones.</li>
       <li>Stamping starts once your card is locked. Stamp a square only when it's really done.</li>
     </ul>
+    <h3>Points</h3>
+    <ul>
+      <li>Each finished square: easy 1, medium 3, hard 5.</li>
+      <li>Each bingo 10, an X bingo 25 more, and a Blackout 50 more.</li>
+      <li>Each badge 5.</li>
+    </ul>
+    <h3>Badges</h3>
+    <ul id="badgeRules"></ul>
     <h3>Winning</h3>
     <ul>
       <li>Each row, column, diagonal and the four corners is a bingo, up to 13.</li>
@@ -232,6 +249,21 @@ const SB_KEY = "sb_publishable_pWR0UYvaPaS9loSBlJVESg_hjQAUfn_"; // publishable 
 const $ = id => document.getElementById(id);
 const MIX = {e: 10, m: 9, h: 5}, NAMES = {e: "Easy", m: "Medium", h: "Hard"}, LV = {1: "e", 2: "m", 3: "h"}, COL = {e: "var(--e)", m: "var(--m)", h: "var(--h)"};
 const TIME = {1: "a day or a weekend", 2: "a few weeks", 3: "months"}, DIFF = {1: "comfortable", 2: "a real push", 3: "a big stretch"};
+const PTS = {e: 1, m: 3, h: 5, bingo: 10, x: 25, blackout: 50, badge: 5};
+const BADGES = [
+  {id: "first", icon: "✓", name: "First Square", desc: "Finish your first square."},
+  {id: "bingo", icon: "★", name: "First Bingo", desc: "Get your first bingo."},
+  {id: "corners", icon: "◰", name: "Four Corners", desc: "Finish all four corner squares."},
+  {id: "x", icon: "✕", name: "X Marks the Spot", desc: "Finish both diagonals for an X bingo."},
+  {id: "blackout", icon: "■", name: "Blackout", desc: "Finish all 24 squares."},
+  {id: "hard", icon: "◆", name: "Hard Hitter", desc: "Finish a hard square."},
+  {id: "hat", icon: "3", name: "Hat Trick", desc: "Finish three squares in the same month."},
+  {id: "early", icon: "☀", name: "Early Bird", desc: "Be the first in your game to get a bingo."}
+];
+const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const fmt = v => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(v || ""); return m ? new Date(+m[1], m[2] - 1, +m[3]).toLocaleDateString(undefined, {month: "short", day: "numeric"}) : String(v || ""); };
+const maxD = a => a.reduce((x, y) => (y > x ? y : x), "");
+const minD = a => a.reduce((x, y) => (!x || y < x ? y : x), "");
 const okRating = r => /^[123][123]$/.test(r || "");
 const levelOf = r => okRating(r) ? LV[Math.max(+r[0], +r[1])] : "";
 const LINES = [];
@@ -261,7 +293,40 @@ function score(c){
   const away = open.length ? Math.min(...open) : 0;
   const nearIdx = open.length ? miss.indexOf(away) : -1;
   const x = miss[10] === 0 && miss[11] === 0; // both diagonals
-  return {done, blackout: done === 24, x, bingos, away, win: new Set(LINES.filter((l, k) => miss[k] === 0).flat()), near: new Set(nearIdx >= 0 ? LINES[nearIdx] : [])};
+  // when each stamp was made, for badge dates
+  const d = i => i === 12 ? "" : String(c.marks[i]);
+  const doneIdx = ORDER.filter(i => isOn(c, i)), dates = doneIdx.map(d);
+  const lineDate = k => maxD(LINES[k].map(d));
+  const firstBingo = minD(LINES.map((l, k) => miss[k] === 0 ? lineDate(k) : "").filter(Boolean));
+  const byMonth = {}; for (const t of [...dates].sort()){ const k = t.slice(0, 7); (byMonth[k] = byMonth[k] || []).push(t); }
+  const hat = minD(Object.values(byMonth).filter(a => a.length >= 3).map(a => a[2]));
+  const got = {
+    first: minD(dates), bingo: firstBingo, corners: miss[12] === 0 ? lineDate(12) : "",
+    x: x ? maxD([lineDate(10), lineDate(11)]) : "", blackout: done === 24 ? maxD(dates) : "",
+    hard: minD(doneIdx.filter(i => c.levels[i] === "h").map(d)), hat, early: ""
+  };
+  let pts = doneIdx.reduce((a, i) => a + (PTS[c.levels[i]] || 0), 0) + bingos * PTS.bingo + (x ? PTS.x : 0) + (done === 24 ? PTS.blackout : 0);
+  return {done, blackout: done === 24, x, got, pts, firstBingo, bingos, away, win: new Set(LINES.filter((l, k) => miss[k] === 0).flat()), near: new Set(nearIdx >= 0 ? LINES[nearIdx] : [])};
+}
+function full(c){
+  const s = score(c);
+  if (s.firstBingo){
+    const earliest = minD(cards.map(o => score(o).firstBingo).filter(Boolean));
+    if (s.firstBingo === earliest) s.got.early = s.firstBingo;
+  }
+  s.nBadges = BADGES.filter(b => s.got[b.id]).length;
+  s.pts += s.nBadges * PTS.badge;
+  return s;
+}
+function drawBadges(c, s){
+  const box = $("badges"); box.textContent = "";
+  for (const b of BADGES){
+    const on = s.got[b.id], el = document.createElement("button"); el.type = "button"; el.className = "badge" + (on ? " got" : "");
+    const i = document.createElement("i"); i.textContent = b.icon; el.append(i, b.name);
+    el.setAttribute("aria-label", b.name + (on ? ", earned " + fmt(on) : ", not earned yet"));
+    el.onclick = () => detail(b.name + (on ? " · earned " + fmt(on) : ""), b.desc + " Worth " + PTS.badge + " points.");
+    box.append(el);
+  }
 }
 function counts(c){
   const n = {e: 0, m: 0, h: 0, filled: 0, unlabeled: 0};
@@ -285,7 +350,7 @@ const cells = [...grid.children];
 
 function drawCard(){
   const c = viewing; if (!c) return;
-  const s = score(c), mineNow = own(), writing = mineNow && !c.locked;
+  const s = full(c), mineNow = own(), writing = mineNow && !c.locked;
   cells.forEach((b, i) => {
     if (i !== 12){
       const txt = c.squares[i].trim(), on = isOn(c, i), lv = c.levels[i], nch = c.locked ? 0 : chalsFor(c, i).length;
@@ -300,6 +365,7 @@ function drawCard(){
     b.classList.toggle("near", c.locked && s.near.has(i) && !s.win.has(i));
   });
   $("sDone").textContent = s.done; $("sLines").textContent = s.bingos;
+  $("pts").textContent = s.pts; drawBadges(c, s);
   $("sAway").textContent = s.away || "★";
   $("sAwayL").textContent = s.blackout ? "Blackout" : s.away === 1 ? "square from a bingo" : s.away ? "squares from a bingo" : "every line done";
   $("card").classList.toggle("black", c.locked && s.blackout);
@@ -358,12 +424,12 @@ grid.addEventListener("click", e => {
   if (!own()) return showOther(c, i);
   if (!c.locked) return pick(i);
   if (!txt) return;
-  if (c.marks[i]) delete c.marks[i]; else c.marks[i] = new Date().toLocaleDateString();
-  drawCard(); detail(c.marks[i] ? "Done " + c.marks[i] : "Stamp taken off", txt + (lv ? " (" + NAMES[lv] + ")" : "")); save();
+  if (c.marks[i]) delete c.marks[i]; else c.marks[i] = today();
+  drawCard(); detail(c.marks[i] ? "Done " + fmt(c.marks[i]) : "Stamp taken off", txt + (lv ? " (" + NAMES[lv] + ")" : "")); save();
 });
 function showOther(c, i){
   const txt = c.squares[i].trim(), lv = c.levels[i];
-  const head = !txt ? "Empty square" : (lv ? NAMES[lv] : "No label yet") + (c.locked ? (isOn(c, i) ? " · done " + c.marks[i] : " · not done yet") : "");
+  const head = !txt ? "Empty square" : (lv ? NAMES[lv] : "No label yet") + (c.locked ? (isOn(c, i) ? " · done " + fmt(c.marks[i]) : " · not done yet") : "");
   const rt = c.ratings[i] || "", why = okRating(rt) ? " Takes " + TIME[rt[0]] + ", and it's " + DIFF[rt[1]] + " for them." : "";
   if (c.locked || !txt) return detail(head, txt ? txt + "." + why : "Nothing written here yet.");
   const mineCh = chals.find(x => x.card_user === c.user_id && x.square === i && x.by_user === uid);
@@ -453,9 +519,11 @@ function arrange(c){
   return out;
 }
 
+for (const b of BADGES){ const li = document.createElement("li"); li.textContent = b.name + ": " + b.desc; $("badgeRules").append(li); }
+
 // ---- everyone ----
 function drawBoard(){
-  const list = cards.map(c => ({c, s: score(c)}))
+  const list = cards.map(c => ({c, s: full(c)}))
     .sort((a, b) => (b.c.locked - a.c.locked) || (b.s.blackout - a.s.blackout) || (b.s.x - a.s.x) || b.s.bingos - a.s.bingos || a.s.away - b.s.away || b.s.done - a.s.done || label(a.c).localeCompare(label(b.c)));
   const board = $("board"); board.textContent = "";
   list.forEach(({c, s}, k) => {
@@ -470,6 +538,7 @@ function drawBoard(){
     const nch = chalsFor(c).length;
     l.textContent = !c.locked ? "Still writing · " + counts(c).filled + " of 24 written" + (nch ? " · " + nch + " challenged" : "")
       : s.blackout ? "★ Blackout · all 24 done · 13 bingos" : (s.x ? "X bingo · " : "") + (s.bingos ? "Bingo" + (s.bingos > 1 ? " x" + s.bingos : "") + " · " : "") + (s.away ? s.away + (s.away === 1 ? " square" : " squares") + " from " + (s.bingos ? "the next" : "a bingo") : "every line done") + " · " + s.done + " of 24 done";
+    if (c.locked) l.textContent = s.pts + " pts · " + (s.nBadges ? s.nBadges + (s.nBadges === 1 ? " badge · " : " badges · ") : "") + l.textContent;
     t.append(n, document.createElement("br"), l);
     b.append(r, m, t);
     b.onclick = () => { viewing = c; show("card"); detail(label(c) + "'s card", c.user_id === uid ? "This is your card." : c.locked ? "Tap a square to read it." : "Tap a square to read it. If a label looks off, you can challenge it until they lock their card."); };
