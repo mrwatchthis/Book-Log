@@ -68,12 +68,14 @@ button{font:inherit;cursor:pointer}
 .pts b{font-size:30px;font-weight:900;line-height:1}
 .badges{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .badge{border:0;border-radius:12px;background:var(--band);color:var(--head);padding:6px 2px;text-align:center;font:500 12px/1.15 Rubik,system-ui,sans-serif;min-height:44px}
-.badge svg{display:block;width:40px;height:40px;margin:0 auto 4px;filter:grayscale(1);opacity:.35}
-.badge span{opacity:.6}
+.badge svg{display:block;width:44px;height:44px;margin:0 auto 4px;transform:rotate(var(--r,0deg))}
+.badge span{opacity:.65}
 .badge.got{background:var(--card);color:var(--ink);font-weight:700}
-.badge.got svg{filter:none;opacity:1}.badge.got span{opacity:1}
-.mb{display:flex;flex-wrap:wrap;gap:2px;margin-top:4px}
-.mb svg{width:18px;height:18px}
+.badge.got svg{filter:drop-shadow(0 2px 2px rgba(0,0,0,.28))}.badge.got span{opacity:1}
+.badge.pop svg{animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{0%{transform:scale(.2) rotate(calc(var(--r,0deg) - 40deg));opacity:0}100%{transform:scale(1) rotate(var(--r,0deg));opacity:1}}
+.mb{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}
+.mb svg{width:20px;height:20px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
 .badge:focus-visible{outline:3px solid var(--win);outline-offset:2px}
 .card.black{box-shadow:0 0 0 5px var(--win),0 10px 30px rgba(0,0,0,.25)}
 .keys{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin:8px 0 0}
@@ -102,12 +104,26 @@ label{display:block;font-size:13px;margin:0 0 4px;opacity:.92}
 .hint,.note{font-size:13px;opacity:.9;margin:8px 0 0}
 .err{color:var(--win);font-weight:700;font-size:14px;min-height:1.2em;margin:6px 0 0}
 .board{display:grid;gap:10px}
-.player{display:grid;grid-template-columns:auto 56px minmax(0,1fr);gap:12px;align-items:center;background:var(--card);color:var(--ink);border:0;border-radius:16px;padding:12px;text-align:left;width:100%}
+.player{display:grid;grid-template-columns:auto 56px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);color:var(--ink);border:0;border-radius:16px;padding:12px;text-align:left;width:100%}
 .rank{font-weight:900;font-size:22px;color:var(--let);width:1.6em;text-align:center}
 .mini{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;width:56px}
 .mini i{aspect-ratio:1;border-radius:2px;background:var(--line)}
 .mini i.on{background:var(--let)}.mini i.win{background:var(--win)}.mini i.near{box-shadow:inset 0 0 0 2px var(--near)}
 .pname{font-weight:700;font-size:17px;line-height:1.2}
+.ppts{text-align:right;font-weight:900;font-size:24px;line-height:1;color:var(--let)}
+.ppts small{display:block;font-size:12px;font-weight:500;color:var(--soft)}
+.prof{background:var(--card);color:var(--ink);border-radius:20px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.prof h2{color:var(--ink);margin:0}
+.prow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;margin:12px 0}
+.bigpts b{display:block;font-size:44px;font-weight:900;line-height:1;color:var(--let)}
+.bigpts span{font-size:14px;color:var(--soft)}
+.pstat{font-size:15px;margin:8px 0 0;color:var(--ink)}
+.cmini{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;width:min(46vw,190px)}
+.cmini i{aspect-ratio:1;border-radius:6px;background:var(--line);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;font-weight:900;color:#fff}
+.cmini i.on{background:var(--let)}.cmini i.win{background:var(--win);color:#1d0b14}
+.cmini i.near{box-shadow:inset 0 0 0 3px var(--near)}
+.prof .badges .badge{background:var(--line)}
+.prof .badges .badge.got{background:transparent}
 .pline{font-size:14px;color:var(--soft)}
 .pline.hit{color:var(--let);font-weight:700}
 .you{font-size:12px;font-weight:500;color:var(--soft);margin-left:6px}
@@ -117,7 +133,7 @@ label{display:block;font-size:13px;margin:0 0 4px;opacity:.92}
 .rules p,.rules li{max-width:62ch}
 .rules ul{padding-left:20px;margin:6px 0}
 .tier{border-left:6px solid;padding:2px 0 2px 12px;margin:12px 0}
-@media(prefers-reduced-motion:reduce){.sq::after{transition:none}}
+@media(prefers-reduced-motion:reduce){.sq::after{transition:none}.badge.pop svg{animation:none}}
 @media(min-width:560px){.sq{font-size:14px;padding:6px}}
 </style>
 </head>
@@ -200,7 +216,19 @@ label{display:block;font-size:13px;margin:0 0 4px;opacity:.92}
     <div class="panel" style="margin:0 0 12px"><b>Your game code</b><span class="code" id="codeShow"></span><span>Send this code to friends so they can join your game.</span><div class="row"><button class="btn" id="copyCode" type="button">Copy code</button></div></div>
     <h2>Who's closest</h2>
     <div class="board" id="board"></div>
-    <p class="note">Rows, columns, diagonals and the four corners each count as a bingo, both diagonals make an X bingo, and finishing all 24 squares is a Blackout. Ranked by total points, then by bingos. Tap a name to see their card.</p>
+    <p class="note">Tap a name to see their points, stickers and card. Rows, columns, diagonals and the four corners each count as a bingo, both diagonals make an X bingo, and finishing all 24 squares is a Blackout. Ranked by total points, then by bingos.</p>
+  </div>
+
+  <div id="vProf" hidden>
+    <div class="prof">
+      <h2 id="pfName"></h2>
+      <div class="prow">
+        <div class="cmini" id="pfCard" aria-label="Their card, finished squares filled in"></div>
+        <div><div class="bigpts"><b id="pfPts">0</b><span>points</span></div><p class="pstat" id="pfStat"></p></div>
+      </div>
+      <div class="badges" id="pfBadges"></div>
+    </div>
+    <div class="row"><button class="btn ghost" id="pfBack" type="button">Back to everyone</button><button class="btn ghost" id="pfFull" type="button">See their squares</button></div>
   </div>
 
   <div id="vRules" class="rules" hidden>
@@ -256,7 +284,10 @@ const MIX = {e: 10, m: 9, h: 5}, NAMES = {e: "Easy", m: "Medium", h: "Hard"}, LV
 const TIME = {1: "a day or a weekend", 2: "a few weeks", 3: "months"}, DIFF = {1: "comfortable", 2: "a real push", 3: "a big stretch"};
 const PTS = {e: 1, m: 3, h: 5, bingo: 10, x: 25, blackout: 50, badge: 5};
 // Badge icons: small round pictures drawn right here, no outside images
-const C = (bg, inner) => `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="${bg}"/>${inner}</svg>`;
+// Sticker look: a thick white die-cut edge around a bright circle, picture in the middle
+const C = (bg, inner) => `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15.3" fill="#fff" stroke="rgba(0,0,0,.14)" stroke-width=".6"/><circle cx="16" cy="16" r="12.6" fill="${bg}"/><g transform="translate(16 16) scale(.8) translate(-16 -16)">${inner}</g></svg>`;
+const EMPTY = '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 2.6" opacity=".55"/></svg>';
+const TILT = [-8, 5, -3, 7, -6, 3, -5, 8, -2, 6, -7, 2, -4, 4, -1];
 const BADGES = [
   {id: "first", name: "First Square", desc: "Finish your first square.",
    svg: C("#2f9e6a", '<path d="M16 6.5l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L16 21.3l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9z" fill="#fff"/>')},
@@ -360,15 +391,21 @@ function full(c){
   s.pts += s.nBadges * PTS.badge;
   return s;
 }
-function drawBadges(c, s){
-  const box = $("badges"); box.textContent = "";
-  for (const b of BADGES){
-    const on = s.got[b.id], el = document.createElement("button"); el.type = "button"; el.className = "badge" + (on ? " got" : "");
-    el.innerHTML = b.svg; const nm = document.createElement("span"); nm.textContent = b.name; el.append(nm);
+let seenGot = null; // stickers already shown on your own card, so new ones can pop in
+function drawBadges(c, s, box = $("badges")){
+  box.textContent = "";
+  const mineNow = box.id === "badges" && own(), before = seenGot;
+  BADGES.forEach((b, k) => {
+    const on = s.got[b.id], el = document.createElement("button"); el.type = "button";
+    el.className = "badge" + (on ? " got" : "") + (on && mineNow && before && !before.has(b.id) ? " pop" : "");
+    el.style.setProperty("--r", (on ? TILT[k] : 0) + "deg");
+    el.innerHTML = on ? b.svg : EMPTY;
+    const nm = document.createElement("span"); nm.textContent = b.name; el.append(nm);
     el.setAttribute("aria-label", b.name + (on ? ", earned " + fmt(on) : ", not earned yet"));
     el.onclick = () => detail(b.name + (on ? " · earned " + fmt(on) : ""), b.desc + " Worth " + PTS.badge + " points.");
     box.append(el);
-  }
+  });
+  if (mineNow) seenGot = new Set(BADGES.filter(b => s.got[b.id]).map(b => b.id));
 }
 function counts(c){
   const n = {e: 0, m: 0, h: 0, filled: 0, unlabeled: 0};
@@ -580,19 +617,38 @@ function drawBoard(){
     const nch = chalsFor(c).length;
     l.textContent = !c.locked ? "Still writing · " + counts(c).filled + " of 24 written" + (nch ? " · " + nch + " challenged" : "")
       : s.blackout ? "★ Blackout · all 24 done · 13 bingos" : (s.x ? "X bingo · " : "") + (s.bingos ? "Bingo" + (s.bingos > 1 ? " x" + s.bingos : "") + " · " : "") + (s.away ? s.away + (s.away === 1 ? " square" : " squares") + " from " + (s.bingos ? "the next" : "a bingo") : "every line done") + " · " + s.done + " of 24 done";
-    if (c.locked) l.textContent = s.pts + " pts · " + (s.nBadges ? s.nBadges + (s.nBadges === 1 ? " badge · " : " badges · ") : "") + l.textContent;
+    if (c.locked && s.nBadges) l.textContent = s.nBadges + (s.nBadges === 1 ? " badge · " : " badges · ") + l.textContent;
+    const pp = document.createElement("span"); pp.className = "ppts"; pp.textContent = s.pts; const sm = document.createElement("small"); sm.textContent = "points"; pp.append(sm);
     t.append(n, document.createElement("br"), l);
-    if (s.nBadges){ const mb = document.createElement("span"); mb.className = "mb"; mb.innerHTML = BADGES.filter(x => s.got[x.id]).map(x => x.svg).join(""); t.append(mb); }
-    b.append(r, m, t);
-    b.onclick = () => { viewing = c; show("card"); detail(label(c) + "'s card", c.user_id === uid ? "This is your card." : c.locked ? "Tap a square to read it." : "Tap a square to read it. If a label looks off, you can challenge it until they lock their card."); };
+    if (s.nBadges){ const mb = document.createElement("span"); mb.className = "mb"; mb.innerHTML = BADGES.map((x, k) => s.got[x.id] ? x.svg.replace("<svg ", `<svg style="transform:rotate(${TILT[k]}deg)" `) : "").join(""); t.append(mb); }
+    b.append(r, m, t, pp);
+    b.onclick = () => profile(c);
     board.append(b);
   });
 }
+function openCard(c){ viewing = c; show("card"); detail(label(c) + "'s card", c.user_id === uid ? "This is your card." : c.locked ? "Tap a square to read it." : "Tap a square to read it. If a label looks off, you can challenge it until they lock their card."); }
+let profUser = null;
+function profile(c){
+  profUser = c.user_id; show("prof");
+}
+function drawProfile(){
+  const c = cards.find(x => x.user_id === profUser); if (!c) return show("all");
+  const s = full(c);
+  $("pfName").textContent = label(c) + (c.user_id === uid ? " (you)" : "");
+  $("pfPts").textContent = s.pts;
+  $("pfStat").textContent = !c.locked ? "Still writing their card." :
+    (s.blackout ? "Blackout! " : s.x ? "X bingo. " : "") + s.bingos + (s.bingos === 1 ? " bingo · " : " bingos · ") + s.done + " of 24 done" + (s.away ? " · " + s.away + " from the next bingo" : "");
+  const g = $("pfCard"); g.textContent = "";
+  for (let i = 0; i < 25; i++){ const d = document.createElement("i"); if (isOn(c, i)) d.className = "on"; if (s.win.has(i)) d.className = "win"; else if (c.locked && s.near.has(i)) d.classList.add("near"); if (i === 12) d.textContent = "★"; g.append(d); }
+  drawBadges(c, s, $("pfBadges"));
+  $("pfFull").onclick = () => openCard(c);
+}
+$("pfBack").onclick = () => $("tAll").onclick();
 function show(which){
   view = which;
-  $("vCard").hidden = which !== "card"; $("vAll").hidden = which !== "all"; $("vRules").hidden = which !== "rules";
+  $("vCard").hidden = which !== "card"; $("vAll").hidden = which !== "all"; $("vRules").hidden = which !== "rules"; $("vProf").hidden = which !== "prof";
   $("tMine").setAttribute("aria-selected", which === "card" && !!own()); $("tAll").setAttribute("aria-selected", which === "all"); $("tRules").setAttribute("aria-selected", which === "rules");
-  if (which === "all") drawBoard(); if (which === "card") drawCard();
+  if (which === "all") drawBoard(); if (which === "card") drawCard(); if (which === "prof") drawProfile();
 }
 function intro(){
   if (!mine.locked) detail("Write your card", "Tap a square, type a resolution and pick easy, medium or hard. Lock your card when the mix is right to start stamping. The Rules tab says what counts as each.");
@@ -632,7 +688,7 @@ async function load(){
   cards = rows.filter(r => r.user_id !== uid && r.game_code === mine.game_code); cards.push(mine);
   $("codeShow").textContent = mine.game_code;
   if (!viewing || viewing.user_id === uid) viewing = mine; else viewing = cards.find(c => c.user_id === viewing.user_id) || mine;
-  if (view === "all") drawBoard(); else if (view === "card") drawCard();
+  if (view === "all") drawBoard(); else if (view === "card") drawCard(); else if (view === "prof") drawProfile();
   return true;
 }
 
@@ -711,7 +767,7 @@ async function boot(){
 }
 async function signOut(){
   try { await sb.auth.signOut(); } catch {}
-  uid = null; cards = []; chals = []; mine = null; viewing = null; sel = -1; view = "card"; gate();
+  uid = null; cards = []; chals = []; mine = null; seenGot = null; viewing = null; sel = -1; view = "card"; gate();
 }
 $("signout").addEventListener("click", signOut);
 $("signout2").addEventListener("click", signOut);
